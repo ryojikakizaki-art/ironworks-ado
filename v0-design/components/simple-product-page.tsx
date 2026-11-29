@@ -1184,6 +1184,8 @@ export function SimpleProductPage({ product }: { product: SimpleProduct }) {
                     <p className="text-[13px] md:text-[14px] text-muted-foreground leading-relaxed mb-4">
                       階段の段数・幅・高さ・エンド部を入れると、実際の取り付けイメージと参考価格が
                       その場で分かります。数値を入力しやすい全画面で開きます。
+                      {/* 3D 表示は Élisabeth のみ（rail-price-simulator.tsx の Elisabeth3DButton）・2026-11-29 */}
+                      {product.slug === "elisabeth" && "この階段に付けた姿を立体（3D）でも確認できます。"}
                     </p>
                     <Link
                       href={`/products/${product.slug}/simulator`}
