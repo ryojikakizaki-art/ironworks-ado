@@ -164,7 +164,25 @@ function sweepGeometry(path: P3[]): THREE.BufferGeometry {
  * セルの中心に向かって面が傾く（＝お椀状のくぼみ）＋セルごとにわずかにランダムな傾き。
  * 長さ方向・周方向とも端がつながる（タイルしても継ぎ目が出ない）。
  */
+// 画素の計算（約 300 万回の距離計算）は最初に開いたときだけ。2 回目以降は描いた canvas を使い回す
+// （テクスチャ＝GPU 側は窓を閉じるたびに手放すので、毎回 canvas から作り直す）
+let hammerCanvases: { cn: HTMLCanvasElement; cr: HTMLCanvasElement; cc: HTMLCanvasElement } | null = null
+
 function makeHammerMaps(): { normal: THREE.CanvasTexture; rough: THREE.CanvasTexture; color: THREE.CanvasTexture } {
+  hammerCanvases ??= drawHammerCanvases()
+  const { cn, cr, cc } = hammerCanvases
+  const tex = (c: HTMLCanvasElement, srgb: boolean) => {
+    const t = new THREE.CanvasTexture(c)
+    t.wrapS = THREE.RepeatWrapping
+    t.wrapT = THREE.RepeatWrapping
+    t.anisotropy = 4
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }
+  return { normal: tex(cn, false), rough: tex(cr, false), color: tex(cc, true) }
+}
+
+function drawHammerCanvases(): { cn: HTMLCanvasElement; cr: HTMLCanvasElement; cc: HTMLCanvasElement } {
   const TW = 512
   const TH = 256
   // 1 タイル＝長さ HAMMER_TILE_MM × 1 周（22φ で約 69mm）。くぼみは長さ方向に少し長い
@@ -260,15 +278,7 @@ function makeHammerMaps(): { normal: THREE.CanvasTexture; rough: THREE.CanvasTex
   cn.getContext("2d")!.putImageData(dn, 0, 0)
   cr.getContext("2d")!.putImageData(dr, 0, 0)
   cc.getContext("2d")!.putImageData(dc, 0, 0)
-  const tex = (c: HTMLCanvasElement, srgb: boolean) => {
-    const t = new THREE.CanvasTexture(c)
-    t.wrapS = THREE.RepeatWrapping
-    t.wrapT = THREE.RepeatWrapping
-    t.anisotropy = 4
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace
-    return t
-  }
-  return { normal: tex(cn, false), rough: tex(cr, false), color: tex(cc, true) }
+  return { cn, cr, cc }
 }
 
 export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
