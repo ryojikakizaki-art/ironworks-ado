@@ -98,7 +98,7 @@ function buildBarGeometry(spec: Rail3DSpec, L: number): { geom: THREE.BufferGeom
   return { geom, centerZ: WALL_GAP_MM + r, halfHeight: r }
 }
 
-async function loadBracketGeometry(url: string): Promise<THREE.BufferGeometry> {
+export async function loadBracketGeometry(url: string): Promise<THREE.BufferGeometry> {
   const gltf = await new GLTFLoader().loadAsync(url)
   gltf.scene.updateMatrixWorld(true)
   const parts: THREE.BufferGeometry[] = []

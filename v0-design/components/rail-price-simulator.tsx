@@ -31,6 +31,8 @@ import { Minus, Plus, Maximize2, ChevronUp, ChevronDown } from "lucide-react"
 import { calcZakin, getZakinPositions } from "@/lib/drawing-modal/rene-constants"
 import { galleryUrl } from "@/lib/products/display"
 import { END_ART } from "@/lib/products/elisabeth-end-art"
+import { buildElisabethRail } from "@/lib/products/elisabeth-rail-geometry"
+import { Elisabeth3DButton } from "@/components/drawing-modal/elisabeth-3d-button"
 import type { RailSimulatorConfig } from "@/lib/products/simple"
 
 // ── 階段の標準寸法 (mm)。幅・高さの自動セットに使う ──
@@ -38,7 +40,6 @@ const STD_RISER = 200 // 蹴上
 const STD_TREAD = 240 // 踏面
 const STD_KICK = 20 // 蹴込み
 const STD_GOING = STD_TREAD - STD_KICK // 1段あたりの水平進み（段鼻々距離）＝踏面−蹴込み
-const RAIL_H = 800 // 段鼻から手すり中心までの高さ
 
 // ── 蹴上・踏面・蹴込の入力範囲 (mm)。正確な階段寸法出し用
 // （2026-07-22 蠣﨑さん指示: 段鼻・蹴上・踏面・蹴込の説明とともに入力欄を作る） ──
@@ -223,25 +224,8 @@ const END_TILT_TOP_DEG_BY_ID: Record<string, number> = { B: 9, C: -5 }
 const END_TILT_BOTTOM_DEG_BY_ID: Record<string, number> = { C: 0 }
 // エンド装飾の微調整倍率（実寸比率に対する補正・通常 1）。A/B/C で個別に効かせられる
 const END_ART_EXTRA_SCALE_BY_ID: Record<string, number> = { A: 1, B: 1, C: 1 }
-// レール本体の曲線プロファイル。蠣﨑さんの言語化仕様（2026-07-16）:
-// 「登り始めは少しきつめに上がり、その後山なりに緩やかに曲がり、
-//   中央座金を中心として下弓なりになり、上がりきり付近でエンド部が
-//   水平近くになるように少しきつめに下がり、エンドに綺麗につながる（登りと逆）」
-// を、斜め区間の弦からの偏差（弦長比 %）として等間隔 33 点で表現したもの
-// （生成 = ado作業ファイル/elisabeth-simulator-curve/spec_profile.py）。
-// 8 回の正弦波近似がすべて不合格だった後、この言語化仕様ベースで初めて
-// 「ほぼ良い」の評価を得た形（2026-07-16 蠣﨑さん確認済み）。
-const WAVE_PROFILE_PCT = [
-  0, 0.39, 0.75, 1.07, 1.33, 1.51, 1.59, 1.57, 1.41, 1.11, 0.7, 0.24, -0.23,
-  -0.66, -1.0, -1.22, -1.3, -1.22, -1.0, -0.66, -0.23, 0.24, 0.7, 1.11, 1.41,
-  1.57, 1.59, 1.51, 1.33, 1.07, 0.75, 0.39, 0,
-]
-// 偏差の倍率（1 = 仕様どおり。プレビューでの見た目調整用ノブ）
-const WAVE_SCALE = 1
-// 両端の曲がりの丸み（移動平均フィレットの半径感 mm）。「きつめ」だが折れない程度
-const FILLET_MM = 160
-// レール中心線のサンプリング間隔 (mm)
-const SAMPLE_MM = 25
+// レール本体の曲線（言語化仕様の揺らぎ・両端のフィレット）は lib/products/elisabeth-rail-geometry.ts
+// （立体表示と共通にするため 2026-11-29 に移した）
 
 // エンド形状（唐草）のフォールバック簡易パス。END_ART に実物写真トレースが
 // ある id はそちらを優先し、未トレースの id のみこの簡易カールで描く。
@@ -1238,12 +1222,12 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
   const svg = useMemo(() => {
     // mm 座標系（y は上向き・床 = 0）。手すりは段鼻ラインの RAIL_H 上を通り、
     // 両端は水平に近く曲がる（登り始め = 床上、登り終わり = 上階床上）。
-    const x1 = 0 // 1段目の段鼻 x
-    const x2 = W // 最上段の段鼻 x
-    const yb = riser + RAIL_H // 下側水平部の高さ
-    const yt = H + RAIL_H // 上側水平部の高さ
-    const x0 = x1 - RB
-    const x3 = x2 + RT
+    // 手すりの曲線・ネック・座金の位置は lib/products/elisabeth-rail-geometry.ts（立体表示と共通）。
+    // reach は実寸比率で描いた唐草の一定張り出し量（END_CURL_REACH_MM）に図の誇張倍率を掛けたもの
+    const reachBottom = (END_CURL_REACH_MM[endBottom] ?? END_CURL_REACH_MM_FALLBACK) * END_ART_SIZE_FACTOR
+    const reachTop = (END_CURL_REACH_MM[endTop] ?? END_CURL_REACH_MM_FALLBACK) * END_ART_SIZE_FACTOR
+    const geo = buildElisabethRail({ W, H, riser, RB, RT, L, zakinCount, reachBottom, reachTop })
+    const { x0, x1, x2, x3, yb, yt, neckXb, neckXt } = geo
     const margin = 130 // 唐草・床の張り出しぶん
 
     // 余白（数値ラベルは小さいので入力マスぶんの大きな余白は不要）。
@@ -1282,73 +1266,8 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
     }
     stair += ` L ${X(x3 + margin)} ${Y(0)} Z`
 
-    // 手すり: 水平部 → 斜め区間（言語化仕様の揺らぎ） → 水平部 を細かい
-    // 折れ線でサンプリングし、全体を移動平均でならして角に自然なフィレット
-    // （きつめだが折れない曲がり）を作る。Q ベジェ + 正弦の合成では実物の
-    // 非対称な流れを再現できなかったため、実測プロファイルベースに刷新
-    // （2026-07-16。経緯は WAVE_PROFILE_PCT のコメント参照）
-    const diagLen = Math.hypot(W, H - riser)
-    const unx = -(H - riser) / diagLen // 斜め区間の上向き法線
-    const uny = W / diagLen
-    const devAt = (s: number) => {
-      // s: 斜め区間の進行率 0..1 → 弦からの偏差 mm（上向き正・線形補間）
-      const f = Math.min(Math.max(s, 0), 1) * (WAVE_PROFILE_PCT.length - 1)
-      const i = Math.floor(f)
-      const j = Math.min(i + 1, WAVE_PROFILE_PCT.length - 1)
-      const pct = WAVE_PROFILE_PCT[i] + (WAVE_PROFILE_PCT[j] - WAVE_PROFILE_PCT[i]) * (f - i)
-      return (pct / 100) * diagLen * WAVE_SCALE
-    }
-    // レール直線部が実際に終わる取付ネック位置。x0・x3 は「エンドの先端＝ループの端」で、
-    // 唐草の水平張り出し（reach）ぶん内側にネックが入る（2026-07-22 蠣﨑さん指示）。
-    // reach は実寸比率で描いた唐草の一定張り出し量（END_CURL_REACH_MM）。
-    const reachBottom = (END_CURL_REACH_MM[endBottom] ?? END_CURL_REACH_MM_FALLBACK) * END_ART_SIZE_FACTOR
-    const reachTop = (END_CURL_REACH_MM[endTop] ?? END_CURL_REACH_MM_FALLBACK) * END_ART_SIZE_FACTOR
-    // 下側ネックの水平位置（先端から段鼻側へ）。唐草は実物の大きさが決まっていて
-    // 張り出し（reachBottom ≒ 272〜291mm）より短くはできないため、下側エンドを
-    // それ未満にするとネックが段鼻より階段側（内側）へ入ってしまう。そのまま描くと
-    // レールが段鼻で折り返し、唐草だけが手すりから離れて見える
-    // （2026-07-27 蠣﨑さん報告「下側エンドを0に近づけると手すりから外れる」）。
-    // ネックは段鼻より内側へは入れず、唐草は必ず手すりの端につながるようにする
-    const neckXb = Math.min(x0 + reachBottom, x1)
-    const neckXt = x3 - reachTop // 上側ネック
-    const railEndX = Math.max(neckXt, x2)
-
-    const raw: Array<{ x: number; y: number }> = []
-    // 下側の水平部＝ネック(neckXb)から段鼻(x1)まで、常に高さ yb（水平）でつなぐ。
-    // ネックは段鼻より内側へ入らないよう上でクランプ済みなので、必ず左→右の一方向に
-    // 進む（折り返さない）。下側エンドが唐草の張り出しより短いときは水平部が 0 になり、
-    // 唐草が段鼻の位置で手すりの端に直接つながる
-    // （2026-07-22 蠣﨑さん指示: エンドの角度は変えず、手すりとは必ず緩やかに水平でつなぐ）。
-    // ここを yb 一定にすることで、斜面から段鼻へ下りきってから水平部へ入り、エンドへ
-    // 緩やかに繋がる（斜面角ぶん唐草を上向きに回していた旧実装をやめる）
-    for (let x = neckXb; x < x1; x += SAMPLE_MM) raw.push({ x, y: yb })
-    const diagSteps = Math.ceil(diagLen / SAMPLE_MM)
-    for (let i = 0; i <= diagSteps; i++) {
-      const s = i / diagSteps
-      const off = devAt(s)
-      raw.push({ x: x1 + W * s + unx * off, y: yb + (H - riser) * s + uny * off })
-    }
-    for (let d = SAMPLE_MM; d <= railEndX - x2; d += SAMPLE_MM) raw.push({ x: x2 + d, y: yt })
-    if (raw[raw.length - 1].x < railEndX) raw.push({ x: railEndX, y: yt })
-    const win = Math.round(FILLET_MM / SAMPLE_MM)
-    // 両端の外側に水平の仮想点を足してから移動平均する。端で窓を縮める方式だと
-    // 「コーナーに引かれて下がる→接続点で戻る」浅い凹みがエンド手前に出るため
-    // （2026-07-16 蠣﨑さん指摘: 最後の山からエンドの間が凹む）。下側はネック(neckXb)から
-    // 外側へ水平に延長（エンドの接線＝水平を保つ）
-    const padded = [
-      ...Array.from({ length: win }, (_, k) => ({ x: neckXb - (win - k) * SAMPLE_MM, y: yb })),
-      ...raw,
-      ...Array.from({ length: win }, (_, k) => ({ x: railEndX + (k + 1) * SAMPLE_MM, y: yt })),
-    ]
-    const pts = raw.map((_, i) => {
-      let sx = 0
-      let sy = 0
-      for (let k = i; k <= i + 2 * win; k++) {
-        sx += padded[k].x
-        sy += padded[k].y
-      }
-      return { x: sx / (2 * win + 1), y: sy / (2 * win + 1) }
-    })
+    // 手すりの中心線（2D・立体で共通の計算。経緯は elisabeth-rail-geometry.ts）
+    const pts = geo.pts
     const rail = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${X(p.x)} ${Y(p.y)}`).join(" ")
 
     // エンド（唐草）の取り付け位置＝ネックの座標。角度は上下とも常に水平（0）で、
@@ -1358,43 +1277,8 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
     const endBottomAt = { x: X(neckXb), y: Y(yb), angleDeg: 0 }
     const endTopAt = { x: X(neckXt), y: Y(yt), angleDeg: 0 }
 
-    // 座金: 手すりに沿った距離 → 折れ線（水平/斜め/水平）上の位置と法線方向
-    const segs = [
-      { len: RB, from: { x: x0, y: yb }, dir: { x: 1, y: 0 } },
-      { len: diagLen, from: { x: x1, y: yb }, dir: { x: W / diagLen, y: (H - riser) / diagLen } },
-      { len: RT, from: { x: x2, y: yt }, dir: { x: 1, y: 0 } },
-    ]
-    const totalLen = segs.reduce((s, seg) => s + seg.len, 0)
-    const pointAt = (dist: number) => {
-      let d = Math.min(Math.max(dist, 0), totalLen)
-      for (const seg of segs) {
-        if (d <= seg.len) {
-          return {
-            x: seg.from.x + seg.dir.x * d,
-            y: seg.from.y + seg.dir.y * d,
-            // 法線（手すりの下側・進行方向の右手）
-            nx: seg.dir.y,
-            ny: -seg.dir.x,
-          }
-        }
-        d -= seg.len
-      }
-      const last = segs[segs.length - 1]
-      return { x: last.from.x + last.dir.x * last.len, y: last.from.y, nx: 0, ny: -1 }
-    }
-    // 座金は「先端」基準の arc 距離（0〜L）で自動配置されるが、両端の reach 分は
-    // 唐草装飾の領域でレールが無いため、端の座金がループの上に乗らないようネック位置
-    // までクランプする（本数＝価格は不変・位置は目安）
-    // 斜め区間の座金はレールの揺らぎに追従させる（arc 距離 → プロファイル s へ変換）
-    const zakin = getZakinPositions(L, zakinCount).map((rawPos) => {
-      const pos = Math.min(Math.max(rawPos, reachBottom), totalLen - reachTop)
-      const p = pointAt(pos)
-      const dOnDiag = pos - RB // 斜めセグメント内の距離（負なら水平部）
-      if (dOnDiag > 0 && dOnDiag < diagLen) {
-        const off = devAt(dOnDiag / diagLen)
-        p.x += unx * off
-        p.y += uny * off
-      }
+    // 座金（位置・法線は共通の計算。端の座金はネック位置までクランプ済み・斜め区間は揺らぎに追従）
+    const zakin = geo.zakin.map((p) => {
       // 座金＝実寸に合わせた小さな丸座金を支柱の端（壁側）に描く（2026-07-22 蠣﨑さん指示）
       const postMm = POST_MM
       return {
@@ -2178,6 +2062,29 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
           （段鼻間 約{noseDiag.toLocaleString()}mm ＋ エンド部 下{RB}mm・上{RT}mm／座金は自動算出・位置は目安）
         </span>
       </p>
+
+      {/* この階段に付けた姿を立体で（2026-11-29 蠣﨑さん指示・Élisabeth で試作）。
+          唐草の立体データ（elisabeth-end-3d.ts）が Élisabeth のエンド A/B/C 専用なので Élisabeth のときだけ出す */}
+      {queryType === "elisabeth" && (
+        <div className="mb-4">
+          <Elisabeth3DButton
+            productName="Élisabeth"
+            N={N}
+            W={W}
+            H={H}
+            kick={kickEff}
+            RB={RB}
+            RT={RT}
+            L={L}
+            zakinCount={zakinCount}
+            endBottom={endBottom}
+            endTop={endTop}
+            tiltBottomDeg={END_TILT_BOTTOM_DEG_BY_ID[endBottom] ?? END_TILT_BOTTOM_DEG}
+            tiltTopDeg={END_TILT_TOP_DEG_BY_ID[endTop] ?? END_TILT_TOP_DEG}
+            note={zakinType.id === "maki" ? "巻き付け座金は丸座金の形で表示しています。巻き付けの形は商品写真をご覧ください。" : undefined}
+          />
+        </div>
+      )}
 
       {/* 各部の寸法入力（図の下・−/＋ ボタン付き。図には数値ラベルだけ出す） */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
