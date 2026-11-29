@@ -11,9 +11,9 @@
 //            横長に付け、段付き穴2つ（40mm 間隔）。支柱径は商品の washerPostDiameter（既定 9φ）
 //
 // 3D にしていない商品と理由（2026-11-26）:
-//   - Gaston・鎚目 … 鎚目の質感と鍛造の端が見どころで、CG ではかえって安っぽく見えるため
-//     （Émile も同じ理由で見送っていたが、2026-11-29 蠣﨑さん指示で追加。Élisabeth・Clémence と同じ
-//       鎚目テクスチャ（forged-bar-3d.ts）をフラットバーに貼って表現する）
+//   - 鎚目（縦型） … 鎚目の質感と鍛造の端が見どころで、CG ではかえって安っぽく見えるため
+//     （Émile・Gaston も同じ理由で見送っていたが、2026-11-29 蠣﨑さん指示で追加。Élisabeth・Clémence と同じ
+//       鎚目テクスチャ（forged-bar-3d.ts）で表現する。Gaston は両端のループと三角の座金もその場で作る）
 //   - Scroll・Fabrice・European … 渦巻きなど鍛造の形で、長さも固定のため
 
 import { getWasherPostDiameter, type DrawingProductConfig, type WasherTypeId } from "./products"
@@ -31,6 +31,10 @@ export interface Rail3DSpec {
   bracketGlb: string
   /** 鎚目仕上げ（バーに叩いたくぼみのテクスチャを貼る） */
   hammered?: boolean
+  /** 端の形（gaston-loop＝Gaston の両端の涙形ループ）。なし＝まっすぐな端 */
+  ends?: "gaston-loop"
+  /** 座金を GLB でなくその場で作る（gaston＝三角の叩き板＋J 字の腕＋鋲） */
+  procBracket?: "gaston"
 }
 
 interface ModelDef {
@@ -38,7 +42,9 @@ interface ModelDef {
   profile: Rail3DProfile
   color: Rail3DColor
   hammered?: boolean
-  // 横型は商品ごとに 1 種類。縦型は座金タイプ×支柱径で決まるので null
+  ends?: "gaston-loop"
+  procBracket?: "gaston"
+  // 横型は商品ごとに 1 種類。縦型は座金タイプ×支柱径で決まるので null。procBracket の商品は使わない
   bracketGlb: string | null
 }
 
@@ -60,6 +66,16 @@ const MODELS: Record<string, ModelDef> = {
     color: "antique",
     hammered: true,
     bracketGlb: "/models/marcel-bracket.glb",
+  },
+  // Gaston＝極太 32φ 鎚目・銀古美。両端は涙形のループ、座金は三角の叩き板＋J 字の腕＋鋲（2026-11-29・商品写真から）
+  gaston: {
+    orientation: "horizontal",
+    profile: { type: "round", diameter: 32 },
+    color: "antique",
+    hammered: true,
+    ends: "gaston-loop",
+    procBracket: "gaston",
+    bracketGlb: null,
   },
   claude: { orientation: "vertical", profile: ROUND_25, color: "black", bracketGlb: null },
   catherine: { orientation: "vertical", profile: ROUND_25, color: "white", bracketGlb: null },
@@ -84,14 +100,17 @@ export function getRail3DSpec(
   const def = MODELS[product.slug]
   if (!def) return null
   const washerType = product.washerSpec ? opts.washerType : "A"
-  const bracketGlb =
-    def.bracketGlb ?? verticalBracketGlb(washerType, getWasherPostDiameter(product, washerType))
-  if (!bracketGlb) return null
+  const bracketGlb = def.procBracket
+    ? ""
+    : def.bracketGlb ?? verticalBracketGlb(washerType, getWasherPostDiameter(product, washerType))
+  if (bracketGlb === null || (!bracketGlb && !def.procBracket)) return null
   return {
     orientation: def.orientation,
     profile: def.profile,
     color: product.colorOptions && opts.color ? opts.color : def.color,
     bracketGlb,
     hammered: def.hammered,
+    ends: def.ends,
+    procBracket: def.procBracket,
   }
 }

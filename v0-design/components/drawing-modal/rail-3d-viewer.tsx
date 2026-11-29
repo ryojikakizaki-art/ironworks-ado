@@ -18,7 +18,15 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 import type { Rail3DSpec } from "@/lib/drawing-modal/rail-3d-models"
-import { HAMMER_TILE_MM, makeHammerMaps } from "./forged-bar-3d"
+import {
+  HAMMER_TILE_MM,
+  gastonBracketGeometry,
+  gastonLoopPoints,
+  gastonLoopReach,
+  makeHammerMaps,
+  sweepGeometry,
+  type P3,
+} from "./forged-bar-3d"
 
 const WALL_GAP_MM = 40 // 丸パイプ: 壁〜パイプ背面 ／ フラットバー: 壁〜FB 中心（rene-svg.ts と同じ）
 const ARM_BELOW_BAR_MM = 20 // 横型: バー下面〜支柱の水平部（中心）
@@ -73,6 +81,16 @@ function roundedRect(x0: number, y0: number, x1: number, y1: number, r: number):
 
 // バー本体。中心線が原点を通り、横型は X、縦型は Y 方向。z はバーの中心（壁からの距離）に置く。
 function buildBarGeometry(spec: Rail3DSpec, L: number): { geom: THREE.BufferGeometry; centerZ: number; halfHeight: number } {
+  // Gaston: 両端の涙形ループまで 1 本の丸棒として作る（長さ L はループの外端どうし）。UV は鎚目のタイル単位
+  if (spec.ends === "gaston-loop" && spec.profile.type === "round" && spec.orientation === "horizontal") {
+    const r = spec.profile.diameter / 2
+    const loop = gastonLoopPoints(r)
+    const half = Math.max(L / 2 - gastonLoopReach(r), 25)
+    const path: P3[] = loop.slice(1).reverse().map((p) => ({ x: -half - p.x, y: p.y, z: 0, r: p.r }))
+    for (let x = -half; x < half; x += 20) path.push({ x, y: 0, z: 0, r })
+    path.push(...loop.map((p) => ({ x: half + p.x, y: p.y, z: 0, r: p.r })))
+    return { geom: sweepGeometry(path), centerZ: WALL_GAP_MM + r, halfHeight: r }
+  }
   if (spec.profile.type === "flat") {
     const { width: w, thickness: t } = spec.profile
     const b = FLAT_EDGE_MM
@@ -211,13 +229,15 @@ export default function Rail3DViewer({ spec, lengthMm, positions, angleDeg, angl
     const iron = new THREE.MeshStandardMaterial({ color: finish.color, roughness: finish.roughness, metalness: 0.05 })
     // 鎚目仕上げ（Émile・2026-11-29）: バーだけに叩いたくぼみのテクスチャ（Élisabeth・Clémence と同じ forged-bar-3d.ts）。
     // フラットバー（ExtrudeGeometry）の UV は mm なので、1 枚＝長さ HAMMER_TILE_MM × 22φ の周長（約 69mm）に合わせる。
-    // 丸パイプ（LatheGeometry・UV 0〜1）は未対応＝hammered を付けない
+    // 丸パイプ（LatheGeometry・UV 0〜1）は未対応。Gaston は sweepGeometry で作るので鎚目を貼れる
     const hammerTex: THREE.Texture[] = []
     let barMat: THREE.MeshStandardMaterial = iron
-    if (spec.hammered && spec.profile.type === "flat") {
+    // UV の単位: フラットバー（Extrude）＝mm、Gaston（sweepGeometry）＝鎚目のタイル単位
+    const hammerUv = !spec.hammered ? null : spec.ends === "gaston-loop" ? "tile" : spec.profile.type === "flat" ? "mm" : null
+    if (hammerUv) {
       const maps = makeHammerMaps()
       for (const t of [maps.normal, maps.rough, maps.color]) {
-        t.repeat.set(1 / HAMMER_TILE_MM, 1 / (Math.PI * 22))
+        if (hammerUv === "mm") t.repeat.set(1 / HAMMER_TILE_MM, 1 / (Math.PI * 22))
         hammerTex.push(t)
       }
       barMat = new THREE.MeshStandardMaterial({
@@ -300,7 +320,11 @@ export default function Rail3DViewer({ spec, lengthMm, positions, angleDeg, angl
 
     // 座金＋支柱（GLB）
     let bracketGeom: THREE.BufferGeometry | null = null
-    loadBracketGeometry(spec.bracketGlb)
+    const bracketSource =
+      spec.procBracket === "gaston"
+        ? Promise.resolve(gastonBracketGeometry({ barR: bar.halfHeight, barZ: bar.centerZ, rise: ARM_BELOW_BAR_MM }))
+        : loadBracketGeometry(spec.bracketGlb)
+    bracketSource
       .then((geom) => {
         if (disposed) {
           geom.dispose()
