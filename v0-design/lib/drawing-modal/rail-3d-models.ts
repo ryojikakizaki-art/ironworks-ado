@@ -11,9 +11,9 @@
 //            横長に付け、段付き穴2つ（40mm 間隔）。支柱径は商品の washerPostDiameter（既定 9φ）
 //
 // 3D にしていない商品と理由（2026-11-26）:
-//   - 鎚目（縦型） … 鎚目の質感と鍛造の端が見どころで、CG ではかえって安っぽく見えるため
-//     （Émile・Gaston も同じ理由で見送っていたが、2026-11-29 蠣﨑さん指示で追加。Élisabeth・Clémence と同じ
-//       鎚目テクスチャ（forged-bar-3d.ts）で表現する。Gaston は両端のループと三角の座金もその場で作る）
+//   （Émile・Gaston・鎚目 TSUCHIME は「鎚目の質感は CG だと安っぽく見える」として見送っていたが、
+//     2026-11-29 蠣﨑さん指示で追加。Élisabeth・Clémence と同じ鎚目テクスチャ（forged-bar-3d.ts）で表現する。
+//     Gaston は両端のループと三角の座金もその場で作る）
 //   - Scroll・Fabrice・European … 渦巻きなど鍛造の形で、長さも固定のため
 
 import { getWasherPostDiameter, type DrawingProductConfig, type WasherTypeId } from "./products"
@@ -31,10 +31,14 @@ export interface Rail3DSpec {
   bracketGlb: string
   /** 鎚目仕上げ（バーに叩いたくぼみのテクスチャを貼る） */
   hammered?: boolean
+  /** 鎚目の細かさ（1＝Émile と同じ。大きいほどくぼみが小さく多い） */
+  hammerScale?: number
   /** 端の形（gaston-loop＝Gaston の両端の涙形ループ）。なし＝まっすぐな端 */
   ends?: "gaston-loop"
   /** 座金を GLB でなくその場で作る（gaston＝三角の叩き板＋J 字の腕＋鋲） */
   procBracket?: "gaston"
+  /** 座金を支柱まわりに回す角度（rad）。縦型の楕円座金は横長が標準、TSUCHIME は縦長（π/2） */
+  bracketRotZ?: number
 }
 
 interface ModelDef {
@@ -42,8 +46,10 @@ interface ModelDef {
   profile: Rail3DProfile
   color: Rail3DColor
   hammered?: boolean
+  hammerScale?: number
   ends?: "gaston-loop"
   procBracket?: "gaston"
+  bracketRotZ?: number
   // 横型は商品ごとに 1 種類。縦型は座金タイプ×支柱径で決まるので null。procBracket の商品は使わない
   bracketGlb: string | null
 }
@@ -81,6 +87,17 @@ const MODELS: Record<string, ModelDef> = {
   catherine: { orientation: "vertical", profile: ROUND_25, color: "white", bracketGlb: null },
   antoine: { orientation: "vertical", profile: ROUND_25, color: "black", bracketGlb: null },
   alexandre: { orientation: "vertical", profile: { type: "round", diameter: 31.8 }, color: "black", bracketGlb: null },
+  // 鎚目 TSUCHIME＝FB 32×12 を 32mm の面を正面に縦に付ける（壁〜背面 40mm）。座金B（25×60）を縦長に・支柱 13φ。
+  // 仕様図（stores/fd89bcb0…）どおり。鎚目は正面の面に貼る（2026-11-29）
+  tsuchime: {
+    orientation: "vertical",
+    profile: { type: "flat", width: 12, thickness: 32 },
+    color: "black",
+    hammered: true,
+    hammerScale: 2.4, // 写真 2 の細かい鎚目（32mm の面にくぼみ 6 つほど）
+    bracketGlb: null,
+    bracketRotZ: Math.PI / 2,
+  },
 }
 
 /** 縦型の座金＋支柱の GLB（作ってあるのは座金A/B × 支柱 9φ/13φ の 4 種類） */
@@ -110,7 +127,9 @@ export function getRail3DSpec(
     color: product.colorOptions && opts.color ? opts.color : def.color,
     bracketGlb,
     hammered: def.hammered,
+    hammerScale: def.hammerScale,
     ends: def.ends,
     procBracket: def.procBracket,
+    bracketRotZ: def.bracketRotZ,
   }
 }
