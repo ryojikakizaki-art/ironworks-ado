@@ -11,7 +11,9 @@
 //            横長に付け、段付き穴2つ（40mm 間隔）。支柱径は商品の washerPostDiameter（既定 9φ）
 //
 // 3D にしていない商品と理由（2026-11-26）:
-//   - Émile・Gaston・鎚目 … 鎚目の質感と鍛造の端が見どころで、CG ではかえって安っぽく見えるため
+//   - Gaston・鎚目 … 鎚目の質感と鍛造の端が見どころで、CG ではかえって安っぽく見えるため
+//     （Émile も同じ理由で見送っていたが、2026-11-29 蠣﨑さん指示で追加。Élisabeth・Clémence と同じ
+//       鎚目テクスチャ（forged-bar-3d.ts）をフラットバーに貼って表現する）
 //   - Scroll・Fabrice・European … 渦巻きなど鍛造の形で、長さも固定のため
 
 import { getWasherPostDiameter, type DrawingProductConfig, type WasherTypeId } from "./products"
@@ -20,19 +22,22 @@ export type Rail3DProfile =
   | { type: "round"; diameter: number }
   | { type: "flat"; width: number; thickness: number } // width＝壁から手前へ向かう幅（寝かせて付ける）
 
-export type Rail3DColor = "black" | "white"
+export type Rail3DColor = "black" | "white" | "antique" // antique＝銀古美（Émile）
 
 export interface Rail3DSpec {
   orientation: "horizontal" | "vertical"
   profile: Rail3DProfile
   color: Rail3DColor
   bracketGlb: string
+  /** 鎚目仕上げ（バーに叩いたくぼみのテクスチャを貼る） */
+  hammered?: boolean
 }
 
 interface ModelDef {
   orientation: "horizontal" | "vertical"
   profile: Rail3DProfile
   color: Rail3DColor
+  hammered?: boolean
   // 横型は商品ごとに 1 種類。縦型は座金タイプ×支柱径で決まるので null
   bracketGlb: string | null
 }
@@ -46,6 +51,14 @@ const MODELS: Record<string, ModelDef> = {
     orientation: "horizontal",
     profile: { type: "flat", width: 32, thickness: 9 },
     color: "black",
+    bracketGlb: "/models/marcel-bracket.glb",
+  },
+  // Émile＝Marcel と同じ FB 9×32 を寝かせる・座金も同じ丸φ45＋J字。仕上げだけ鎚目・銀古美（2026-11-29）
+  emile: {
+    orientation: "horizontal",
+    profile: { type: "flat", width: 32, thickness: 9 },
+    color: "antique",
+    hammered: true,
     bracketGlb: "/models/marcel-bracket.glb",
   },
   claude: { orientation: "vertical", profile: ROUND_25, color: "black", bracketGlb: null },
@@ -79,5 +92,6 @@ export function getRail3DSpec(
     profile: def.profile,
     color: product.colorOptions && opts.color ? opts.color : def.color,
     bracketGlb,
+    hammered: def.hammered,
   }
 }
