@@ -37,8 +37,6 @@ export interface Rail3DSpec {
   ends?: "gaston-loop"
   /** 座金を GLB でなくその場で作る（gaston＝三角の叩き板＋J 字の腕＋鋲） */
   procBracket?: "gaston"
-  /** 座金を支柱まわりに回す角度（rad）。縦型の楕円座金は横長が標準、TSUCHIME は縦長（π/2） */
-  bracketRotZ?: number
 }
 
 interface ModelDef {
@@ -49,7 +47,6 @@ interface ModelDef {
   hammerScale?: number
   ends?: "gaston-loop"
   procBracket?: "gaston"
-  bracketRotZ?: number
   // 横型は商品ごとに 1 種類。縦型は座金タイプ×支柱径で決まるので null。procBracket の商品は使わない
   bracketGlb: string | null
 }
@@ -87,8 +84,9 @@ const MODELS: Record<string, ModelDef> = {
   catherine: { orientation: "vertical", profile: ROUND_25, color: "white", bracketGlb: null },
   antoine: { orientation: "vertical", profile: ROUND_25, color: "black", bracketGlb: null },
   alexandre: { orientation: "vertical", profile: { type: "round", diameter: 31.8 }, color: "black", bracketGlb: null },
-  // 鎚目 TSUCHIME＝FB 32×12 を 32mm の面を正面に縦に付ける（壁〜背面 40mm）。座金B（25×60）を縦長に・支柱 13φ。
-  // 仕様図（stores/fd89bcb0…）どおり。鎚目は正面の面に貼る（2026-11-29）
+  // 鎚目 TSUCHIME＝FB 32×12 を 32mm の面を正面に縦に付ける（壁〜背面 40mm）。座金B（25×60）・支柱 13φ。
+  // 縦型の楕円座金は他の縦型と同じく横向き（2026-11-29 蠣﨑さん指摘：仕様図の縦長の絵は取付けの向きではない）。
+  // 鎚目は正面の面に貼る
   tsuchime: {
     orientation: "vertical",
     profile: { type: "flat", width: 12, thickness: 32 },
@@ -96,7 +94,6 @@ const MODELS: Record<string, ModelDef> = {
     hammered: true,
     hammerScale: 2.4, // 写真 2 の細かい鎚目（32mm の面にくぼみ 6 つほど）
     bracketGlb: null,
-    bracketRotZ: Math.PI / 2,
   },
 }
 
@@ -130,6 +127,5 @@ export function getRail3DSpec(
     hammerScale: def.hammerScale,
     ends: def.ends,
     procBracket: def.procBracket,
-    bracketRotZ: def.bracketRotZ,
   }
 }
