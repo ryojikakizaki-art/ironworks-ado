@@ -94,7 +94,8 @@ function buildBarGeometry(spec: Rail3DSpec, L: number): { geom: THREE.BufferGeom
   if (spec.profile.type === "flat") {
     const { width: w, thickness: t } = spec.profile
     const b = FLAT_EDGE_MM
-    const centerZ = WALL_GAP_MM
+    // 横型（Marcel・Émile）＝壁〜FB 中心 40mm。縦型（TSUCHIME）＝壁〜FB 背面 40mm（仕様図 D52＝40＋12）
+    const centerZ = spec.orientation === "vertical" ? WALL_GAP_MM + w / 2 : WALL_GAP_MM
     // 上から見た角丸の長方形（shape の y → 回転後に -z）を厚み方向へ押し出す
     const shape = roundedRect(-L / 2 + b, -(w / 2) + b, L / 2 - b, w / 2 - b, FLAT_CORNER_MM)
     const depth = t - 2 * b
@@ -237,14 +238,17 @@ export default function Rail3DViewer({ spec, lengthMm, positions, angleDeg, angl
     if (hammerUv) {
       const maps = makeHammerMaps()
       for (const t of [maps.normal, maps.rough, maps.color]) {
-        if (hammerUv === "mm") t.repeat.set(1 / HAMMER_TILE_MM, 1 / (Math.PI * 22))
+        const k = spec.hammerScale ?? 1
+        if (hammerUv === "mm") t.repeat.set(k / HAMMER_TILE_MM, k / (Math.PI * 22))
+        else t.repeat.set(k, k)
         hammerTex.push(t)
       }
       barMat = new THREE.MeshStandardMaterial({
         color: "#34332f",
         map: maps.color,
         normalMap: maps.normal,
-        normalScale: new THREE.Vector2(2.2, 2.2), // 平らな面は丸棒よりくぼみが見えにくいので強める
+        // 平らな面は丸棒よりくぼみが見えにくいので強める（細かい鎚目は強すぎるとギラつくので控えめ）
+        normalScale: (spec.hammerScale ?? 1) > 1.5 ? new THREE.Vector2(1.5, 1.5) : new THREE.Vector2(2.2, 2.2),
         roughness: 0.85,
         roughnessMap: maps.rough,
         metalness: 0.7,
@@ -338,6 +342,7 @@ export default function Rail3DViewer({ spec, lengthMm, positions, angleDeg, angl
           const b = new THREE.Mesh(geom, iron)
           if (vertical) {
             b.position.set(0, L / 2 - p, 0) // 上端から p
+            b.rotation.z = spec.bracketRotZ ?? 0
           } else {
             const s = p - L / 2
             // 角度加工あり＝支柱は垂直のまま（座金は回さない）。なし（傾き 0）は手すりに直角。
