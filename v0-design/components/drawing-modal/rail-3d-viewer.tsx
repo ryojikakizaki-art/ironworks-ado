@@ -235,6 +235,7 @@ export default function Rail3DViewer({ spec, lengthMm, positions, angleDeg, angl
     let barMat: THREE.MeshStandardMaterial = iron
     // UV の単位: フラットバー（Extrude）＝mm、Gaston（sweepGeometry）＝鎚目のタイル単位
     const hammerUv = !spec.hammered ? null : spec.ends === "gaston-loop" ? "tile" : spec.profile.type === "flat" ? "mm" : null
+    const fine = (spec.hammerScale ?? 1) > 1.5
     if (hammerUv) {
       const maps = makeHammerMaps()
       for (const t of [maps.normal, maps.rough, maps.color]) {
@@ -248,11 +249,12 @@ export default function Rail3DViewer({ spec, lengthMm, positions, angleDeg, angl
         map: maps.color,
         normalMap: maps.normal,
         // 平らな面は丸棒よりくぼみが見えにくいので強める（細かい鎚目は強すぎるとギラつくので控えめ）
-        normalScale: (spec.hammerScale ?? 1) > 1.5 ? new THREE.Vector2(1.5, 1.5) : new THREE.Vector2(2.2, 2.2),
-        roughness: 0.85,
+        normalScale: fine ? new THREE.Vector2(1.5, 1.5) : new THREE.Vector2(2.2, 2.2),
+        roughness: fine ? 1 : 0.85,
         roughnessMap: maps.rough,
         metalness: 0.7,
-        envMapIntensity: 1.6,
+        // 細かい鎚目（TSUCHIME）は艶消し黒。細い側面が斜めから白く光りすぎないよう映り込みを弱める
+        envMapIntensity: fine ? 0.9 : 1.6,
       })
     }
 
@@ -342,7 +344,6 @@ export default function Rail3DViewer({ spec, lengthMm, positions, angleDeg, angl
           const b = new THREE.Mesh(geom, iron)
           if (vertical) {
             b.position.set(0, L / 2 - p, 0) // 上端から p
-            b.rotation.z = spec.bracketRotZ ?? 0
           } else {
             const s = p - L / 2
             // 角度加工あり＝支柱は垂直のまま（座金は回さない）。なし（傾き 0）は手すりに直角。
