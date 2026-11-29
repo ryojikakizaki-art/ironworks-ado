@@ -296,3 +296,89 @@ export function ovalBracketGeometry(opts: { w?: number; h?: number; t?: number; 
   const heads = screwHeads([[0, 17], [0, -17]], t)
   return merge([plate, post, ...heads])
 }
+
+// ── Gaston（極太 32φ 鎚目・2026-11-29） ──
+// 形は商品写真（public/images/products/gaston/）からの読み取り。両端とも同じ涙形のループで、
+// 棒の端から下へ巻き込み、先を細くして手すりの下へ戻す。座金は三角の叩き板＋J 字の腕＋手すりの上の鋲。
+
+const GASTON_LOOP_RUN = 30 // 付け根からまっすぐ出る長さ
+const GASTON_LOOP_R = 52 // 巻き込みの半径（中心線）
+
+/** Gaston の端のループ（外向き x・上向き y・半径）。原点＝ループの付け根（棒の中心線上） */
+export function gastonLoopPoints(r: number): { x: number; y: number; r: number }[] {
+  const pts: { x: number; y: number; r: number }[] = []
+  for (let x = 0; x < GASTON_LOOP_RUN; x += 6) pts.push({ x, y: 0, r })
+  for (let i = 0; i <= 28; i++) {
+    const a = Math.PI / 2 - (i / 28) * Math.PI // 上 → 外 → 下
+    pts.push({ x: GASTON_LOOP_RUN + GASTON_LOOP_R * Math.cos(a), y: -GASTON_LOOP_R + GASTON_LOOP_R * Math.sin(a), r })
+  }
+  // 下から手すりの下へ戻り、座金の手前で先端だけ少し下げる（2026-11-29 蠣﨑さん「ループの先端が少し下がる形が正解」・
+  // 写真 06/08）。3 次ベジェ・始めの向きは −x、終わりは斜め下向き。先を細くする
+  const p0: [number, number] = [GASTON_LOOP_RUN, -2 * GASTON_LOOP_R]
+  const p1: [number, number] = [GASTON_LOOP_RUN - 70, -2 * GASTON_LOOP_R + 4]
+  const p2: [number, number] = [-80, -22]
+  const p3: [number, number] = [-130, -58]
+  for (let i = 1; i <= 28; i++) {
+    const t = i / 28
+    const bz = (a: number, b: number, c: number, d: number) =>
+      (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d
+    const x = bz(p0[0], p1[0], p2[0], p3[0])
+    const y = bz(p0[1], p1[1], p2[1], p3[1])
+    const k = t * t * (3 - 2 * t)
+    pts.push({ x, y, r: r * (1 - 0.55 * k) })
+  }
+  return pts
+}
+
+/** ループのいちばん外の端までの長さ（付け根から） */
+export function gastonLoopReach(r: number): number {
+  return GASTON_LOOP_RUN + GASTON_LOOP_R + r
+}
+
+/**
+ * Gaston の座金（三角の叩き板＋J 字の腕＋手すりの上の鋲）。
+ * 原点＝腕の水平部の高さ・壁の面 z=0。腕は +z へ出て barZ で上へ曲がり y=rise（手すりの下面）へ届く。
+ * 鋲は手すりの上面（y = rise + 2×barR）に頭を出す。
+ */
+export function gastonBracketGeometry(opts: { barR: number; barZ: number; rise: number }): THREE.BufferGeometry {
+  const { barR, barZ, rise } = opts
+  const t = 6
+  const b = 1.5
+  // 角を丸めた逆三角形の板（板の中心は腕より 20mm 下）
+  const cy = -20
+  const tri: [number, number][] = [[-34, cy + 24], [34, cy + 24], [0, cy - 36]]
+  const rc = 14
+  const shape = new THREE.Shape()
+  for (let i = 0; i < 3; i++) {
+    const p = tri[i]
+    const prev = tri[(i + 2) % 3]
+    const next = tri[(i + 1) % 3]
+    const toPrev = new THREE.Vector2(prev[0] - p[0], prev[1] - p[1]).normalize().multiplyScalar(rc)
+    const toNext = new THREE.Vector2(next[0] - p[0], next[1] - p[1]).normalize().multiplyScalar(rc)
+    const a = [p[0] + toPrev.x, p[1] + toPrev.y]
+    const c = [p[0] + toNext.x, p[1] + toNext.y]
+    if (i === 0) shape.moveTo(a[0], a[1])
+    else shape.lineTo(a[0], a[1])
+    shape.quadraticCurveTo(p[0], p[1], c[0], c[1])
+  }
+  shape.closePath()
+  const plate = new THREE.ExtrudeGeometry(shape, { depth: t - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 10 })
+  plate.translate(0, 0, b)
+  // J 字の腕（15φ 相当）
+  const pr = 7.5
+  const bend = Math.min(16, Math.max(rise - 2, 1))
+  const arm: P3[] = []
+  const zTurn = barZ - bend
+  for (let z = t - 1; z < zTurn; z += 4) arm.push({ x: 0, y: 0, z, r: pr })
+  for (let i = 0; i <= 10; i++) {
+    const a = (i / 10) * (Math.PI / 2)
+    arm.push({ x: 0, y: bend - bend * Math.cos(a), z: zTurn + bend * Math.sin(a), r: pr })
+  }
+  for (let y = bend + 4; y < rise + 4; y += 4) arm.push({ x: 0, y, z: barZ, r: pr })
+  arm.push({ x: 0, y: rise + 4, z: barZ, r: pr })
+  // 手すりの上の鋲の頭（半球）
+  const rivet = new THREE.SphereGeometry(7, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)
+  rivet.translate(0, rise + 2 * barR - 1.5, barZ)
+  const heads = screwHeads([[-22, cy + 14], [22, cy + 14], [0, cy - 22]], t)
+  return merge([plate, sweepGeometry(arm), rivet, ...heads])
+}
