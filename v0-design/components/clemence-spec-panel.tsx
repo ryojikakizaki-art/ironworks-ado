@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { FileText } from "lucide-react"
 import { ClemenceDrawingModal } from "@/components/drawing-modal/clemence-drawing-modal"
+import { CurvedRail3DButton } from "@/components/drawing-modal/curved-rail-3d-button"
 import {
   clemencePathD,
   clemencePathY,
@@ -159,6 +160,16 @@ export function ClemenceSpecPanel({ onQueryChange, initial }: ClemenceSpecPanelP
           縦 H = {eff.H.toLocaleString()}mm
         </text>
       </svg>
+
+      {/* 入力した寸法・ブラケット位置の立体（2026-11-29 蠣﨑さん指示） */}
+      <div className="mb-4">
+        <CurvedRail3DButton
+          label="立体で見る（3D）"
+          title="Clémence を立体で見る"
+          subtitle={`横 ${eff.W.toLocaleString()}mm${eff.EXT > 0 ? `（+${eff.EXT}mm 延長）` : ""}・縦 ${eff.H.toLocaleString()}mm・② ${eff.X2}mm・③ ${eff.X3}mm`}
+          model={{ kind: "clemence", W: eff.W, H: eff.H, X2: eff.X2, X3: eff.X3, EXT: eff.EXT }}
+        />
+      </div>
 
       {/* 入力グリッド */}
       <div className="grid grid-cols-2 gap-3 mb-3">
