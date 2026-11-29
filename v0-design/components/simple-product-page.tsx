@@ -20,6 +20,7 @@ import { BankOrderModal } from "@/components/checkout/bank-order-modal"
 import { fireGtagEvent } from "@/lib/gtag"
 import { FinishCommitment } from "@/components/finish-commitment"
 import { ClemenceSpecPanel } from "@/components/clemence-spec-panel"
+import { CurvedRail3DButton } from "@/components/drawing-modal/curved-rail-3d-button"
 import { calcClemenceShipping, PREF_TO_REGION } from "@/lib/shipping/sagawa"
 import { getEarliestArrival } from "@/lib/business-days"
 import { copyToClipboard } from "@/lib/products/quote-share"
@@ -1170,6 +1171,19 @@ export function SimpleProductPage({ product }: { product: SimpleProduct }) {
               </>
             ) : (
               <>
+                {/* ── Élan L の立体表示（一律サイズ 縦1000×横1300・2026-11-29 蠣﨑さん指示） ── */}
+                {product.slug === "elan-l" && (
+                  <div className="mb-8">
+                    <CurvedRail3DButton
+                      label="立体で見る（3D）"
+                      title="Élan L を立体で見る"
+                      subtitle="縦 1000 × 横 1300mm（一律サイズ）・31.8φ"
+                      note="ブラケットの数と位置はイメージです。"
+                      model={{ kind: "elan-l" }}
+                    />
+                  </div>
+                )}
+
                 {/* ── 参考価格シミュレーター案内（Élisabeth 等・価格のすぐ下） ──
                     シミュレーターは数値入力が多く、商品ページ内の狭い幅だと操作しづらいため
                     埋め込まず、数値入力しやすい全画面ページへ誘導する（2026-07-22 蠣﨑さん指示） */}
