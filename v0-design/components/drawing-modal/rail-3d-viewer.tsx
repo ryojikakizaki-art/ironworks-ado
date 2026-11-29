@@ -18,6 +18,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
 import type { Rail3DSpec } from "@/lib/drawing-modal/rail-3d-models"
+import { HAMMER_TILE_MM, makeHammerMaps } from "./forged-bar-3d"
 
 const WALL_GAP_MM = 40 // 丸パイプ: 壁〜パイプ背面 ／ フラットバー: 壁〜FB 中心（rene-svg.ts と同じ）
 const ARM_BELOW_BAR_MM = 20 // 横型: バー下面〜支柱の水平部（中心）
@@ -36,6 +37,7 @@ export interface Rail3DViewerProps {
 const COLORS = {
   black: { color: "#1b1b1c", roughness: 0.58 },
   white: { color: "#ecebe7", roughness: 0.62 },
+  antique: { color: "#3a3936", roughness: 0.5 }, // 銀古美（Émile）。座金はこの色の無地、バーは鎚目テクスチャを重ねる
 } as const
 
 // 丸パイプ断面の半分（回転させる輪郭）。Y 軸方向に 0→L、端は R2 で丸める。
@@ -207,10 +209,32 @@ export default function Rail3DViewer({ spec, lengthMm, positions, angleDeg, angl
     // 仕上げ色（2液ウレタン艶消し）
     const finish = COLORS[spec.color]
     const iron = new THREE.MeshStandardMaterial({ color: finish.color, roughness: finish.roughness, metalness: 0.05 })
+    // 鎚目仕上げ（Émile・2026-11-29）: バーだけに叩いたくぼみのテクスチャ（Élisabeth・Clémence と同じ forged-bar-3d.ts）。
+    // フラットバー（ExtrudeGeometry）の UV は mm なので、1 枚＝長さ HAMMER_TILE_MM × 22φ の周長（約 69mm）に合わせる。
+    // 丸パイプ（LatheGeometry・UV 0〜1）は未対応＝hammered を付けない
+    const hammerTex: THREE.Texture[] = []
+    let barMat: THREE.MeshStandardMaterial = iron
+    if (spec.hammered && spec.profile.type === "flat") {
+      const maps = makeHammerMaps()
+      for (const t of [maps.normal, maps.rough, maps.color]) {
+        t.repeat.set(1 / HAMMER_TILE_MM, 1 / (Math.PI * 22))
+        hammerTex.push(t)
+      }
+      barMat = new THREE.MeshStandardMaterial({
+        color: "#34332f",
+        map: maps.color,
+        normalMap: maps.normal,
+        normalScale: new THREE.Vector2(2.2, 2.2), // 平らな面は丸棒よりくぼみが見えにくいので強める
+        roughness: 0.85,
+        roughnessMap: maps.rough,
+        metalness: 0.7,
+        envMapIntensity: 1.6,
+      })
+    }
 
     // バー
     const bar = buildBarGeometry(spec, L)
-    const barMesh = new THREE.Mesh(bar.geom, iron)
+    const barMesh = new THREE.Mesh(bar.geom, barMat)
     barMesh.position.set(0, 0, bar.centerZ)
     barMesh.rotation.z = tilt
     barMesh.castShadow = true
@@ -315,6 +339,8 @@ export default function Rail3DViewer({ spec, lengthMm, positions, angleDeg, angl
       wall.geometry.dispose()
       ;(wall.material as THREE.Material).dispose()
       iron.dispose()
+      if (barMat !== iron) barMat.dispose()
+      for (const t of hammerTex) t.dispose()
       envTex.dispose()
       pmrem.dispose()
       renderer.dispose()
