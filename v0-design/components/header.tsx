@@ -1,5 +1,6 @@
 "use client"
 
+import { BLOG_MENU_LABEL } from "@/lib/blog-data"
 import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import Link from "next/link"
@@ -118,6 +119,7 @@ export function Header({
   // デスクトップの中央ナビは既に項目が詰まっているので navItems 自体には足さない。
   const mobileNavItems: NavItem[] = [
     ...navItems,
+    { label: BLOG_MENU_LABEL, href: "/blog" },
     { label: "お問い合わせ", href: "/contact" },
     { label: "業者様へ", href: "/trade", badge: "工務店・設計事務所様" },
   ]
