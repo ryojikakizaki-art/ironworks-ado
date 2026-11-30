@@ -5,6 +5,7 @@ import { useRef, useState, useEffect } from "react"
 import Image from "next/image"
 import { ArrowRight, Play, X, Volume2, VolumeX } from "lucide-react"
 import { InstagramCard } from "@/components/instagram-card"
+import { BlogLatest } from "@/components/blog-latest"
 
 export function BlogSection() {
   const ref = useRef(null)
@@ -56,7 +57,7 @@ export function BlogSection() {
               transition={{ duration: 0.6, delay: 0.1 }}
               className="font-serif text-3xl md:text-4xl text-dark"
             >
-              動画・Instagram
+              動画・ブログ・Instagram
             </motion.h2>
           </div>
         </div>
@@ -118,6 +119,9 @@ export function BlogSection() {
             </div>
           </div>
         </motion.div>
+
+        {/* ブログの最新記事 */}
+        <BlogLatest />
 
         {/* Instagram（@zest_eye）— 工房と現場の日々（タスク5-6-3 の News 代替・2026-07-02） */}
         <motion.div

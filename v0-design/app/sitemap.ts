@@ -4,6 +4,7 @@ import { SIMPLE_PRODUCT_SLUGS } from '@/lib/products/simple'
 import { STAIR_PRODUCT_SLUGS } from '@/lib/products/stair-pricing'
 import { COLUMN_ARTICLES } from '@/lib/column-data'
 import { NEWS_ARTICLES } from '@/lib/news'
+import { BLOG_POSTS } from '@/lib/blog-data'
 
 const SITE_URL = 'https://ado.tantetuzest.com'
 
@@ -22,6 +23,7 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: 'daily' 
   { path: '/construction', priority: 0.8, changeFrequency: 'monthly' },
   { path: '/price', priority: 0.7, changeFrequency: 'monthly' },
   { path: '/column', priority: 0.6, changeFrequency: 'weekly' },
+  { path: '/blog', priority: 0.6, changeFrequency: 'weekly' },
   { path: '/shipping', priority: 0.4, changeFrequency: 'yearly' },
   { path: '/measurement', priority: 0.4, changeFrequency: 'yearly' },
   { path: '/categories/antique', priority: 0.9, changeFrequency: 'monthly' },
@@ -66,5 +68,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.5,
   }))
 
-  return [...staticEntries, ...productEntries, ...columnEntries, ...newsEntries]
+  const blogEntries: MetadataRoute.Sitemap = BLOG_POSTS.filter((p) => !p.dummy).map((p) => ({
+    url: `${SITE_URL}/blog/${p.slug}`,
+    lastModified: new Date(p.date),
+    changeFrequency: 'monthly',
+    priority: 0.6,
+  }))
+
+  return [...staticEntries, ...productEntries, ...columnEntries, ...newsEntries, ...blogEntries]
 }

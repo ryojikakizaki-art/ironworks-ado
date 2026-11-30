@@ -1,5 +1,6 @@
 "use client"
 
+import { BLOG_MENU_LABEL } from "@/lib/blog-data"
 import { motion, useInView } from "framer-motion"
 import { useRef } from "react"
 import Link from "next/link"
@@ -31,6 +32,7 @@ const footerLinks = {
       { label: "送料・配送について", href: "/shipping" },
       { label: "採寸費・取付費について", href: "/measurement" },
       { label: "読みもの", href: "/column" },
+      { label: BLOG_MENU_LABEL, href: "/blog" },
       { label: "お問い合わせ", href: "/contact" },
       { label: "業者様へ", href: "/trade" },
       { label: "塗装について", href: "/paint" },
