@@ -79,7 +79,10 @@ export async function POST(
 
   const channel = r[1] ?? '';   // B 区分
   const customer = r[2] ?? '';  // C 顧客名
+  const prefecture = (r[3] ?? '').trim(); // D 都道府県
+  const address = (r[4] ?? '').trim();    // E 住所（銀行振込は「〒xxx-xxxx 住所」）
   const email = r[5] ?? '';     // F メール
+  const phone = (r[6] ?? '').trim();      // G 電話
   const product = r[7] ?? '';   // H 商品
   const spec = r[8] ?? '';      // I 仕様
   const orderRef = r[10] ?? ''; // K 注文番号
@@ -218,9 +221,19 @@ ${seizuButtons('寸法図を見る')}` : ''}
   try {
     if (!apiKey) throw new Error('RESEND_API_KEY not set');
     const workshopTo = process.env.CONTACT_TO_EMAIL || 'ado@tantetuzest.com';
+    // 住所: E 列に都道府県が含まれていればそのまま、なければ D 列を補う（〒の後ろに入れる）
+    let fullAddress = address;
+    if (prefecture && !address.includes(prefecture)) {
+      const m = address.match(/^(〒\s*[\d０-９－‐ー-]+)\s*(.*)$/);
+      fullAddress = m
+        ? `${m[1]} ${prefecture}${m[2]}`
+        : [prefecture, address].filter(Boolean).join('');
+    }
     const rowsHtml = ([
       ['注文番号', orderRef],
       ['お客様', `${customer} 様`],
+      ['住所', fullAddress || '（台帳に記入なし）'],
+      ['電話', phone || '（台帳に記入なし）'],
       ['区分', channel],
       ['商品', product],
       ['仕様', spec],
