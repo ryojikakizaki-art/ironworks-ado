@@ -1,5 +1,6 @@
-import { LEDGER_SHEET_ID } from '@/lib/order-ledger';
+import { LEDGER_SHEET_ID, customerKubun } from '@/lib/order-ledger';
 import { CARRIERS, DEFAULT_CARRIER, isCarrierCode, type CarrierCode } from '@/lib/carriers';
+import { mailCustomerName, mailProduct, mailSpec } from '@/lib/shipment-mail-text';
 
 /**
  * 発送通知の中核処理。
@@ -166,10 +167,12 @@ export async function sendShipmentNotification(
   const today = todayJpDate();
   const trackingUrl = carrierMeta.trackingUrl(trackingNumber);
 
+  // 台帳の仕様欄・顧客名には金額の内訳や物件名の補足が入ることがあるので、メール用に整える。
+  const productLabel = mailProduct(product);
   const html = buildHtml({
-    customer,
-    productLabel: product,
-    spec,
+    customer: mailCustomerName(customer, customerKubun(customer) === '業者'),
+    productLabel,
+    spec: mailSpec(spec),
     carrierName: carrierMeta.name,
     trackingNumber,
     trackingUrl,
@@ -177,7 +180,7 @@ export async function sendShipmentNotification(
   });
 
   const fromAddress = process.env.CONTACT_FROM || 'IRONWORKS ado <noreply@tantetuzest.com>';
-  const subject = `【IRONWORKS ado】商品を発送いたしました — ${product}`;
+  const subject = `【IRONWORKS ado】商品を発送いたしました — ${productLabel}`;
 
   const sendRes = await fetch('https://api.resend.com/emails', {
     method: 'POST',
