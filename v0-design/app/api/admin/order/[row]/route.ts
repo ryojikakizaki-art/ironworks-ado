@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LEDGER_SHEET_ID, updateOrderStatus } from '@/lib/order-ledger';
+import { alignCalendarToShipment, shippedDateFromStatus } from '@/lib/shipment-calendar';
 
 export const runtime = 'nodejs';
 
@@ -125,6 +126,33 @@ export async function GET(
   }
 }
 
+/** 台帳の K・L 列（注文番号・メモ）を読んでカレンダーを合わせる。失敗しても発送の記録は成功扱い。 */
+async function alignCalendarForRow(row: number, status: string, keyJson: string): Promise<number> {
+  const shippedIso = shippedDateFromStatus(status);
+  if (!shippedIso) return 0;
+  try {
+    const { google } = await import('googleapis');
+    const auth = new google.auth.GoogleAuth({
+      credentials: JSON.parse(keyJson),
+      scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
+    });
+    const sheets = google.sheets({ version: 'v4', auth });
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: LEDGER_SHEET_ID,
+      range: `K${row}:L${row}`,
+    });
+    const r = res.data.values?.[0] ?? [];
+    return await alignCalendarToShipment({
+      orderRef: String(r[0] ?? '').trim(),
+      note: String(r[1] ?? ''),
+      shippedIso,
+    });
+  } catch (err) {
+    console.error('[admin/order/:row PATCH] calendar align error:', err instanceof Error ? err.message : err);
+    return 0;
+  }
+}
+
 /**
  * 受注台帳の指定行の O 列（対応状況）を更新する。
  * /admin/orders 一覧の「発送済みにする」ボタンが呼ぶ。
@@ -133,7 +161,9 @@ export async function GET(
  *
  * 入力（JSON body）:
  *   { status: string }  O 列に書き込む文字列。省略時は「発送 YYYY/MM/DD」(当日) を入れる。
- * 返却: { ok: true, row, status }
+ * 返却: { ok: true, row, status, calendarMoved }
+ *
+ * 「発送 日付」を書いたときは、その注文のカレンダーの予定も発送日へ移す。
  *
  * 安全策: O 列の該当 1 セルだけを更新する（lib の updateOrderStatus）。
  * 他列・他行・数式列（M/N 等）には一切触れない。
@@ -173,8 +203,9 @@ export async function PATCH(
 
   try {
     await updateOrderStatus(row, status);
+    const calendarMoved = await alignCalendarForRow(row, status, keyJson);
     return NextResponse.json(
-      { ok: true, row, status },
+      { ok: true, row, status, calendarMoved },
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (err) {

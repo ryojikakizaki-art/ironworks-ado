@@ -1,12 +1,14 @@
 import { LEDGER_SHEET_ID, customerKubun } from '@/lib/order-ledger';
 import { CARRIERS, DEFAULT_CARRIER, isCarrierCode, type CarrierCode } from '@/lib/carriers';
 import { mailCustomerName, mailProduct, mailSpec } from '@/lib/shipment-mail-text';
+import { alignCalendarToShipment } from '@/lib/shipment-calendar';
 
 /**
  * 発送通知の中核処理。
  *
  * 受注台帳の指定行から顧客情報を読み、お客様に「発送しました + 追跡番号」メールを送り、
  * 同時に O 列に「発送済み YYYY-MM-DD 佐川急便 NNNN」を書き込む。
+ * 最後に、その注文のカレンダーの予定を実際の発送日へ移す（lib/shipment-calendar.ts）。
  *
  * 認証は各エンドポイント側で行う（ここでは行わない）:
  *   - app/api/shipment-notify/route.ts        … ORDER_ENTRY_SECRET ヘッダー（Claude / CLI 経路）
@@ -31,6 +33,7 @@ export type ShipmentNotifyResult =
       carrier: string;
       trackingNumber: string;
       shippedAt: string;
+      calendarMoved: number;
     }
   | { ok: false; status: number; error: string };
 
@@ -203,6 +206,12 @@ export async function sendShipmentNotification(
     },
   });
 
+  const calendarMoved = await alignCalendarToShipment({
+    orderRef: String(r[10] ?? '').trim(),
+    note: String(r[11] ?? ''),
+    shippedIso: today.iso,
+  });
+
   return {
     ok: true,
     row,
@@ -212,5 +221,6 @@ export async function sendShipmentNotification(
     carrier: carrierMeta.name,
     trackingNumber,
     shippedAt: today.iso,
+    calendarMoved,
   };
 }
