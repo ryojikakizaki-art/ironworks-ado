@@ -11,7 +11,16 @@ const rows: { label: string; value: React.ReactNode }[] = [
   { label: "販売業者", value: "鍛鉄工房ZEST（屋号）／IRONWORKS ado ─ 個人事業" },
   { label: "運営責任者", value: "蠣﨑 良治（個人事業主）" },
   { label: "所在地", value: "〒265-0052 千葉県千葉市若葉区和泉町239-2" },
-  { label: "電話番号", value: "070-3817-0659（受付時間 9:00〜18:00／土日祝休）" },
+  {
+    label: "電話番号",
+    value: (
+      <>
+        070-3817-0659（受付時間 9:00〜18:00／土日祝休）
+        <br />
+        営業・勧誘のお電話はご遠慮ください。
+      </>
+    ),
+  },
   { label: "メールアドレス", value: "ado@tantetuzest.com" },
   {
     label: "適格請求書発行事業者登録番号",
@@ -115,7 +124,7 @@ export default function TokushohoPage() {
           </dl>
 
           <p className="mt-12 text-[12px] text-muted-foreground">
-            最終更新日: 2026年4月20日
+            最終更新日: 2026年12月4日
           </p>
         </div>
       </main>
