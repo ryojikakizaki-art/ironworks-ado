@@ -475,6 +475,13 @@ export default function ContactPage() {
                   )
                 })}
               </div>
+
+              {/* 営業電話のお断り。工務店・設計事務所の相談まで遠慮させないよう、歓迎する電話も並べて書く */}
+              <p className="mt-6 text-[13px] md:text-[14px] leading-[1.9] text-muted-foreground">
+                営業・勧誘のお電話はご遠慮ください。
+                <br className="sm:hidden" />
+                制作や見積もりのご相談は、個人の方も業者様もお気軽にお電話ください。
+              </p>
             </div>
           </div>
         </section>
