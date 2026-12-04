@@ -134,7 +134,6 @@ export const BLOG_POSTS: BlogPost[] = [
     hashtags: ["階段手すり", "アイアン手すり", "オーダー手すり", "植物のある暮らし", "IRONWORKSado"],
     instagramUrl: INSTAGRAM_ACCOUNT_URL,
     related: [{ label: "René（ルネ）を見る", href: "/products/rene" }],
-    dummy: true,
   },
   {
     slug: "gaston-stair-2026-06",
