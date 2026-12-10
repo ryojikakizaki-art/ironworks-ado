@@ -26,7 +26,7 @@ import { getEarliestArrival } from "@/lib/business-days"
 import { copyToClipboard } from "@/lib/products/quote-share"
 import { useCart } from "@/lib/cart/store"
 import { CART_MAX_QUANTITY } from "@/lib/cart/types"
-import { YearEndNotice } from "@/components/year-end-notice"
+import { DeliveryDateText, YearEndNotice } from "@/components/year-end-notice"
 
 const PREFECTURES = Object.keys(PREF_TO_REGION)
 
@@ -801,6 +801,13 @@ export function SimpleProductPage({ product }: { product: SimpleProduct }) {
                    図面フロー側の「価格の目安を先頭へ」と同じ並びに統一） */}
             {!isQuoteOnly && <PriceBlock product={product} />}
 
+            {/* 年末年始のお知らせ（休み期間のみ）。Clémence は下の「納期を選ぶ」に締切つきで出す */}
+            {!isClemencePurchase && (
+              <div className="mb-6 empty:hidden">
+                <YearEndNotice showDeadline={false} />
+              </div>
+            )}
+
             {isClemencePurchase ? (
               <>
                 {/* René 等・見積計算機つき商品ページと同じ並び:
@@ -968,7 +975,7 @@ export function SimpleProductPage({ product }: { product: SimpleProduct }) {
                         </button>
                       </div>
                       <p className="text-[14px] text-muted-foreground">
-                        お届け予定日: <span className="text-foreground font-medium">{clemenceDeliveryDate}頃</span>
+                        お届け予定日: <DeliveryDateText>{clemenceDeliveryDate}頃</DeliveryDateText>
                       </p>
                       <YearEndNotice />
                       <p className="text-[13px] text-muted-foreground leading-relaxed">

@@ -3,30 +3,42 @@
 import { useEffect, useState } from "react"
 import { yearEndPhase, type YearEndPhase } from "@/lib/year-end"
 
-/** 商品ページの「お届け予定日」の下に出す年末年始のお知らせ。1/5 からは自動で消える。 */
-export function YearEndNotice() {
-  // 静的に書き出したページに古い表示が残らないよう、日付の判定はブラウザで行う
+/** 期間中かどうか。静的に書き出したページに古い表示が残らないよう、判定はブラウザで行う */
+function useYearEndPhase() {
   const [phase, setPhase] = useState<YearEndPhase>(null)
   useEffect(() => setPhase(yearEndPhase(Date.now())), [])
+  return phase
+}
+
+/** お届け予定日の日付。年末年始の期間だけ赤字、1/5 からは元の色に戻る。 */
+export function DeliveryDateText({ children }: { children: React.ReactNode }) {
+  const phase = useYearEndPhase()
+  return <span className={`font-medium ${phase ? "text-[#d11a1a]" : "text-foreground"}`}>{children}</span>
+}
+
+/**
+ * 商品ページの年末年始のお知らせ。1/5 からは自動で消える。
+ * showDeadline: 年内発送の締切を出すか。納期10営業日・特急5営業日で買える手すりだけ true。
+ */
+export function YearEndNotice({ showDeadline = true }: { showDeadline?: boolean }) {
+  const phase = useYearEndPhase()
   if (!phase) return null
 
   return (
-    <div className="rounded-md border-l-4 border-gold bg-[#f3f4f6] px-4 py-3 text-foreground">
-      <p className="text-[12px] font-bold tracking-[0.15em] text-muted-foreground">年末年始のお知らせ</p>
-      {phase === "open" ? (
-        <p className="mt-1 text-[15px] font-bold">
-          年内発送のご注文は{" "}
-          <span className="inline-block whitespace-nowrap">
-            <span className="text-[24px] tabular-nums text-gold">12/11</span>（金）まで
-          </span>
-        </p>
-      ) : (
-        <p className="mt-1 text-[15px] font-bold">年内発送の受付は終了しました</p>
-      )}
-      <p className="mt-1 text-[14px]">
-        作業のお休み <span className="text-[18px] font-bold tabular-nums">12/26〜1/4</span>
+    <div className="text-[14px] leading-relaxed text-muted-foreground">
+      <p className="font-medium text-foreground">年末年始のお知らせ</p>
+      {showDeadline &&
+        (phase === "open" ? (
+          <p>
+            年内発送のご注文は <span className="font-medium text-foreground">12/11（金）まで</span>
+          </p>
+        ) : (
+          <p>年内発送の受付は終了しました</p>
+        ))}
+      <p>
+        作業のお休み <span className="font-medium text-foreground">12/26〜1/4</span>
       </p>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">ご注文はお休み中も受け付けています。</p>
+      <p>ご注文はお休み中も受け付けています。</p>
     </div>
   )
 }

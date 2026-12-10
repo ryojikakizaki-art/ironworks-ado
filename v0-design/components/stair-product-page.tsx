@@ -18,6 +18,7 @@ import { PrimaryCTA } from "@/components/ui/primary-cta"
 import { EmbeddedCheckoutModal, type OrderSummary } from "@/components/checkout/embedded-checkout-modal"
 import { BankOrderModal } from "@/components/checkout/bank-order-modal"
 import { StairDrawingModal } from "@/components/drawing-modal/stair-drawing-modal"
+import { YearEndNotice } from "@/components/year-end-notice"
 import {
   LAURENT,
   calcStairPrice,
@@ -970,6 +971,9 @@ export function StairProductPage() {
                       <p className="mb-4 text-[13px] md:text-[14px] text-muted-foreground">
                         通常配送（{LAURENT.deliveryBusinessDays}営業日）でお届けします。カード決済・銀行振込のどちらでもご注文いただけます。
                       </p>
+                      <div className="mb-4 empty:hidden">
+                        <YearEndNotice showDeadline={false} />
+                      </div>
                       {checkoutError && (
                         <p className="mb-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
                           {checkoutError}
