@@ -26,6 +26,7 @@ import { getEarliestArrival } from "@/lib/business-days"
 import { copyToClipboard } from "@/lib/products/quote-share"
 import { useCart } from "@/lib/cart/store"
 import { CART_MAX_QUANTITY } from "@/lib/cart/types"
+import { YearEndNotice } from "@/components/year-end-notice"
 
 const PREFECTURES = Object.keys(PREF_TO_REGION)
 
@@ -969,6 +970,7 @@ export function SimpleProductPage({ product }: { product: SimpleProduct }) {
                       <p className="text-[14px] text-muted-foreground">
                         お届け予定日: <span className="text-foreground font-medium">{clemenceDeliveryDate}頃</span>
                       </p>
+                      <YearEndNotice />
                       <p className="text-[13px] text-muted-foreground leading-relaxed">
                         お届け日時のご指定・備考は、次のカート画面で入力できます。
                       </p>
