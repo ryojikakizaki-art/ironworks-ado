@@ -17,6 +17,7 @@ import { BlogSection } from "@/components/blog-section"
 import { CtaBanner } from "@/components/cta-banner"
 import { Footer } from "@/components/footer"
 import { BackToTop } from "@/components/back-to-top"
+import { HolidayNotice } from "@/components/holiday-notice"
 
 export default function HomePage() {
   return (
@@ -60,6 +61,9 @@ export default function HomePage() {
       <Footer />
 
       <BackToTop />
+
+      {/* 年末年始のお知らせポップアップ（2027-01-05 になると自動で出なくなる） */}
+      <HolidayNotice />
     </main>
   )
 }
