@@ -98,15 +98,15 @@ export function HolidayNotice() {
           </DialogPrimitive.Close>
 
           <DialogPrimitive.Description className="sr-only">
-            年内発送のご注文は12月11日金曜日まで。作業のお休みは12月26日から2027年1月4日までです。ご注文はお休み中も受け付けています。
+            年内発送のご注文は12月11日金曜日まで。作業のお休みは12月26日から2027年1月4日までです。ご注文はお休み中も受け付けております。
           </DialogPrimitive.Description>
 
           <div className="space-y-4 px-4 pt-4 sm:px-7 sm:pt-6">
             {/* 1. 年内発送の締切 */}
             {orderClosed ? (
               <div className="rounded-xl bg-[#9ca3af] px-3 py-4 text-center text-white">
-                <p className="text-[17px] font-bold">年内発送の受付は終了しました</p>
-                <p className="mt-1 text-[13px]">これからのご注文は年明けの発送です</p>
+                <p className="text-[17px] font-bold">年内発送の受付は終了いたしました</p>
+                <p className="mt-1 text-[13px]">これからのご注文は年明けの発送となります</p>
               </div>
             ) : (
               <div className="rounded-xl bg-[#b8860b] px-3 py-3 text-center text-white">
@@ -131,8 +131,8 @@ export function HolidayNotice() {
 
             {/* 3. 注文はいつでもできる */}
             <div className="rounded-xl border-2 border-[#b8860b] bg-white px-3 py-2.5 text-center">
-              <p className="text-[15px] font-bold text-[#1a1a1a] sm:text-[17px]">ご注文はお休み中も受け付けています</p>
-              <p className="mt-0.5 text-[12px] text-[#6b6b6b] sm:text-[13px]">作業は1月5日（火）から再開します</p>
+              <p className="text-[15px] font-bold text-[#1a1a1a] sm:text-[17px]">ご注文はお休み中も受け付けております</p>
+              <p className="mt-0.5 text-[12px] text-[#6b6b6b] sm:text-[13px]">作業は1月5日（火）より再開いたします</p>
             </div>
           </div>
 

@@ -33,12 +33,12 @@ export function YearEndNotice({ showDeadline = true }: { showDeadline?: boolean 
             年内発送のご注文は <span className="font-medium text-foreground">12/11（金）まで</span>
           </p>
         ) : (
-          <p>年内発送の受付は終了しました</p>
+          <p>年内発送の受付は終了いたしました</p>
         ))}
       <p>
         作業のお休み <span className="font-medium text-foreground">12/26〜1/4</span>
       </p>
-      <p>ご注文はお休み中も受け付けています。</p>
+      <p>ご注文はお休み中も受け付けております。</p>
     </div>
   )
 }
