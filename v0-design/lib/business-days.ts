@@ -25,10 +25,15 @@ const HOLIDAYS: string[] = [
   '2026-10-12', // スポーツの日（第2月曜）
   '2026-11-03', // 文化の日
   '2026-11-23', // 勤労感謝の日
+  '2026-12-28', // 冬季休業（12/26〜1/4）
+  '2026-12-29', // 冬季休業
+  '2026-12-30', // 冬季休業
+  '2026-12-31', // 冬季休業
   // 2027
   '2027-01-01', // 元日
   '2027-01-02', // 年始休業
   '2027-01-03', // 年始休業
+  '2027-01-04', // 冬季休業
   '2027-01-11', // 成人の日（第2月曜）
   '2027-02-11', // 建国記念の日
   '2027-02-23', // 天皇誕生日
@@ -104,7 +109,11 @@ export interface ScheduleDates {
 export function getScheduleDates(orderDate: Date, isRush: boolean): ScheduleDates {
   const productionStart = addBusinessDays(orderDate, 1);             // 翌営業日
   const productionComplete = addBusinessDays(productionStart, isRush ? 3 : 8); // 制作期間
-  const shippingDate = addBusinessDays(productionComplete, 1);        // 制作完了翌営業日
+  let shippingDate = addBusinessDays(productionComplete, 1);          // 制作完了翌営業日
+  // 2026年末: 年内発送の締切（12/11）より後の注文は、特急でも作業再開日（1/5）以降の発送にする
+  if (toDateStr(orderDate) > '2026-12-11' && toDateStr(shippingDate) < '2027-01-05') {
+    shippingDate = new Date(2027, 0, 5);
+  }
   const arrivalDate = addBusinessDays(shippingDate, 1);               // 発送翌営業日（目安）
   return { productionStart, productionComplete, shippingDate, arrivalDate };
 }

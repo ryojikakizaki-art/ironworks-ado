@@ -37,6 +37,7 @@ import { TOTAL_VOICE_COUNT } from "@/lib/testimonials"
 import { ReviewVoiceIcon } from "@/components/ui/review-voice-icon"
 import { encodeQuoteState, decodeQuoteState, copyToClipboard } from "@/lib/products/quote-share"
 import { calcGastonJointCount, GASTON_JOINT_FEE_PER_UNIT, GASTON_JOINT_INQUIRY_ABOVE_MM, GASTON_CRATE_FEE_PER_UNIT } from "@/lib/products/order-pricing"
+import { DeliveryDateText, YearEndNotice } from "@/components/year-end-notice"
 import { END_OPTIONS, endLabel, endsTotal, hasEnds, supportsEndOptions, zakinEndDistances, type EndChoice } from "@/lib/products/end-options"
 
 // productImages / specs は商品ごとに display.ts から取得
@@ -1830,8 +1831,9 @@ export default function ProductDetailPage() {
                       </p>
                     )}
                     <p className="text-[14px] text-muted-foreground">
-                      お届け予定日: <span className="text-foreground font-medium">{getDeliveryDate()}頃</span>
+                      お届け予定日: <DeliveryDateText>{getDeliveryDate()}頃</DeliveryDateText>
                     </p>
+                    <YearEndNotice />
                     <p className="text-[13px] text-muted-foreground leading-relaxed">
                       お届け日時のご指定・備考は、次のカート画面で入力できます。
                     </p>
