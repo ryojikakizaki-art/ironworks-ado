@@ -65,6 +65,8 @@ export interface ReviewQuote {
   highlight?: string[] // 吹き出し内でマーカー強調する要点（quote 内の部分文字列）
   featured?: boolean // トップページに抜粋表示するか
   photo?: string // 元画像から切り出した施工後写真（あれば）
+  photos?: string[] // 縦長（3:4）の施工後写真を並べて見せたいとき（photo より優先）
+  product?: { name: string; href: string } // 手すりの商品ページへのリンク（あれば）
 }
 
 export const REVIEW_QUOTES: ReviewQuote[] = [
@@ -188,6 +190,18 @@ export const REVIEW_QUOTES: ReviewQuote[] = [
     prefecture: "長崎県",
     quote: "お世話になっております。度々の丁寧なご対応ありがとうございます。",
     avatar: "/images/voices/avatar-16.jpg",
+  },
+  {
+    // 2026-12 Antoine 玄関手すり（施主支給）。お客様からDMでいただいたメッセージを全文掲載。
+    // 写真・メッセージの使用はお客様の了承済み（お名前は出さず都道府県のみ表示）。
+    id: 17,
+    prefecture: "神奈川県",
+    quote:
+      "お電話でご相談させていただいたおかげで、長さ上下ギリギリにし、そして座金は楕円を選び、スタイリッシュでカッコいい我が家の玄関の顔になりました。毎日眺めてこうしたかったんだ！と満足しています。完成後見にきた設計士さんがかっこいいと言って撮影していきました。納得できる施主支給手すりを頑張って探して、adoさんにたどり着けて良かったです。",
+    avatar: "/images/voices/avatar-3.jpg",
+    highlight: ["我が家の玄関の顔になりました", "こうしたかったんだ！と満足しています"],
+    photos: ["/images/voices/antoine-wada-1.jpg", "/images/voices/antoine-wada-2.jpg"],
+    product: { name: "Antoine アントワーヌ", href: "/products/antoine" },
   },
 ]
 

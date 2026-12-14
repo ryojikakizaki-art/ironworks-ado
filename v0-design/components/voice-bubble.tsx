@@ -1,4 +1,5 @@
 import Image from "next/image"
+import Link from "next/link"
 import type { ReviewQuote } from "@/lib/testimonials"
 
 /**
@@ -55,8 +56,25 @@ export function VoiceBubble({ voice, seed }: { voice: ReviewQuote; seed?: number
 
   return (
     <figure className="break-inside-avoid mb-6 md:mb-8">
-      <div className={`relative bg-secondary ${shape} ${voice.photo ? "p-5 md:p-6" : "p-6 md:p-7"}`}>
-        {voice.photo && (
+      <div
+        className={`relative bg-secondary ${shape} ${voice.photo || voice.photos ? "p-5 md:p-6" : "p-6 md:p-7"}`}
+      >
+        {voice.photos && (
+          <div className="grid grid-cols-2 gap-2 mb-5">
+            {voice.photos.map((src, i) => (
+              <div key={src} className="relative aspect-[3/4] overflow-hidden rounded-[1rem]">
+                <Image
+                  src={src}
+                  alt={`${voice.prefecture}のお客様の設置後写真 ${i + 1}`}
+                  fill
+                  sizes="(max-width: 768px) 50vw, 17vw"
+                  className="object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+        {!voice.photos && voice.photo && (
           <div className="relative w-full aspect-[16/10] overflow-hidden rounded-[1.25rem] mb-5">
             <Image
               src={voice.photo}
@@ -72,6 +90,14 @@ export function VoiceBubble({ voice, seed }: { voice: ReviewQuote; seed?: number
         >
           <QuoteText quote={voice.quote} highlight={voice.highlight} />
         </blockquote>
+        {voice.product && (
+          <Link
+            href={voice.product.href}
+            className="mt-4 inline-block text-[13px] text-gold hover:underline underline-offset-4"
+          >
+            {voice.product.name} を見る →
+          </Link>
+        )}
         {/* 吹き出しの尻尾（下のアバターを指す） */}
         <span
           aria-hidden
