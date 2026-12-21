@@ -56,6 +56,7 @@ function buildHtml(args: {
   productLabel: string;
   spec: string;
   carrierName: string;
+  /** 空なら追跡番号の欄と追跡ボタンを出さない（クリックポスト等）。 */
   trackingNumber: string;
   trackingUrl: string;
   shippedDisplay: string;
@@ -92,15 +93,24 @@ ${spec ? `<div class="row"><span class="label">仕様</span><span class="value">
 <div class="row"><span class="label">発送日</span><span class="value">${esc(shippedDisplay)}</span></div>
 </div>
 
-<div class="section-title">配送・追跡</div>
+${
+  trackingNumber
+    ? `<div class="section-title">配送・追跡</div>
 <div class="summary">
 <div class="row"><span class="label">配送業者</span><span class="value">${esc(carrierName)}</span></div>
 <div class="row"><span class="label">お問い合わせ番号</span><span class="value" style="font-family:monospace;font-size:14px;color:#0e0e0e;font-weight:600;">${esc(trackingNumber)}</span></div>
 </div>
-<p style="margin-top:16px;"><a class="cta" href="${esc(trackingUrl)}">追跡ページを<span>開く</span></a></p>
+${trackingUrl ? `<p style="margin-top:16px;"><a class="cta" href="${esc(trackingUrl)}">追跡ページを<span>開く</span></a></p>` : ''}`
+    : `<div class="section-title">配送</div>
+<div class="summary">
+<div class="row"><span class="label">配送方法</span><span class="value">${esc(carrierName)}</span></div>
+</div>`
+}
 
 <hr class="divider">
-<p style="font-size:13px;color:#555;">お受け取り後、万一商品に不具合がございましたら遠慮なくご連絡ください。<br>追跡ページから再配達のご依頼も承れます。</p>
+<p style="font-size:13px;color:#555;">お受け取り後、万一商品に不具合がございましたら遠慮なくご連絡ください。${
+  trackingUrl ? '<br>追跡ページから再配達のご依頼も承れます。' : ''
+}</p>
 <p style="font-size:13px;color:#555;">引き続きどうぞよろしくお願いいたします。</p>
 <p style="font-size:12px;color:#888;">ご不明点は <a href="mailto:ado@tantetuzest.com" style="color:#c8a96e;">ado@tantetuzest.com</a> までお気軽にお問い合わせください。</p>
 </div>
@@ -114,7 +124,8 @@ ${spec ? `<div class="row"><span class="label">仕様</span><span class="value">
 
 /**
  * 受注台帳の 1 行に対して発送通知メールを送り、O 列に発送済み記録を書く。
- * row は 2 始まりのシート行番号。trackingNumber は必須。
+ * row は 2 始まりのシート行番号。trackingNumber は追跡ありの業者（佐川）のときだけ必須。
+ * クリックポストは番号なしで「発送しました」だけのメールを送る。
  */
 export async function sendShipmentNotification(
   input: ShipmentNotifyInput,
@@ -124,11 +135,11 @@ export async function sendShipmentNotification(
   if (!Number.isInteger(row) || row < 2) {
     return { ok: false, status: 400, error: 'row must be an integer >= 2' };
   }
-  if (!trackingNumber) {
-    return { ok: false, status: 400, error: 'trackingNumber is required' };
-  }
   const carrier: CarrierCode = isCarrierCode(input.carrier) ? input.carrier : DEFAULT_CARRIER;
   const carrierMeta = CARRIERS[carrier];
+  if (carrierMeta.tracked && !trackingNumber) {
+    return { ok: false, status: 400, error: 'trackingNumber is required' };
+  }
 
   const keyJson = process.env.GOOGLE_SERVICE_ACCOUNT_KEY;
   const resendKey = process.env.RESEND_API_KEY;
@@ -168,7 +179,8 @@ export async function sendShipmentNotification(
   }
 
   const today = todayJpDate();
-  const trackingUrl = carrierMeta.trackingUrl(trackingNumber);
+  const trackingUrl =
+    trackingNumber && carrierMeta.trackingUrl ? carrierMeta.trackingUrl(trackingNumber) : '';
 
   // 台帳の仕様欄・顧客名には金額の内訳や物件名の補足が入ることがあるので、メール用に整える。
   const productLabel = mailProduct(product);
@@ -195,14 +207,14 @@ export async function sendShipmentNotification(
     return { ok: false, status: 502, error: e.message || 'resend send failed' };
   }
 
-  // O 列を「発送済み YYYY-MM-DD 佐川急便 NNNN」で上書き。
+  // O 列を「発送済み YYYY-MM-DD 佐川急便 NNNN」（クリックポストは番号なし）で上書き。
   // メール送信が成功した後にだけ書くことで、台帳の発送済み記録 = 顧客通知済みを保証する。
   await sheets.spreadsheets.values.update({
     spreadsheetId: LEDGER_SHEET_ID,
     range: `O${row}`,
     valueInputOption: 'RAW',
     requestBody: {
-      values: [[`発送済み ${today.iso} ${carrierMeta.name} ${trackingNumber}`]],
+      values: [[`発送済み ${today.iso} ${carrierMeta.name}${trackingNumber ? ` ${trackingNumber}` : ''}`]],
     },
   });
 
