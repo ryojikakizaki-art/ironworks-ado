@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { isClickPostOrder } from '@/lib/carriers';
 
 /**
  * 未発送（対応中）の受注一覧。各行に「納品書」ボタン。
@@ -65,6 +66,19 @@ const DEMO_ORDERS: AdminOrderRow[] = [
     totalYen: 40185,
     orderRef: 'BT-260607-XXXX',
     note: '入金待ち',
+    status: '',
+  },
+  {
+    row: 5,
+    date: '2026/12/20',
+    channel: 'ado',
+    customer: '山田 太郎',
+    prefecture: '千葉県',
+    product: 'レンジフードフック × 2',
+    spec: '',
+    totalYen: 5000,
+    orderRef: 'cs_live_demo_rangehood',
+    note: '',
     status: '',
   },
 ];
@@ -193,10 +207,11 @@ function AdminOrdersInner() {
   };
 
   // 追跡番号入りで発送通知メールを送信し、O列に「発送済み 日付 佐川急便 番号」を記録する。
+  // レンジフードフックだけの注文はクリックポストで送るので、追跡番号なしの発送通知にする。
   // 成功したらその行を一覧から外す（O列が埋まる＝未発送一覧の対象外になるため）。
-  const notifyShipment = async (row: number) => {
-    const trackingNumber = (tracking[row] ?? '').trim();
-    if (!trackingNumber) {
+  const notifyShipment = async (row: number, clickPost: boolean) => {
+    const trackingNumber = clickPost ? '' : (tracking[row] ?? '').trim();
+    if (!clickPost && !trackingNumber) {
       setNotify((s) => ({ ...s, [row]: 'error' }));
       setNotifyErr((s) => ({ ...s, [row]: '追跡番号を入力してください' }));
       return;
@@ -212,7 +227,7 @@ function AdminOrdersInner() {
       const res = await fetch(`/api/admin/order/${row}/notify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ trackingNumber, carrier: 'sagawa' }),
+        body: JSON.stringify({ trackingNumber, carrier: clickPost ? 'clickpost' : 'sagawa' }),
         cache: 'no-store',
       });
       const data = (await res.json()) as
@@ -246,6 +261,7 @@ function AdminOrdersInner() {
           <p className="mt-1 text-sm text-gray-600">
             対応状況（O列）が空欄の注文を表示しています。発送したら追跡番号を入れて
             「発送通知メール」を押すと、お客様に追跡番号入りの発送メールが届き、台帳にも記録されます。
+            レンジフードフックだけの注文はクリックポストなので、追跡番号なしでそのまま押せます。
             <br />
             銀行振込で「入金待ち」の注文（サイトからの注文・見積で受けた注文）は、入金を確認してから「入金確認 → 制作開始」を押してください
             （制作スケジュールに登録します。お客様への制作開始メールが自動で届くのはサイトからの銀行振込注文だけです。
@@ -355,6 +371,11 @@ function AdminOrdersInner() {
                       {confirmResult[o.row] && (
                         <div className="text-[11px] leading-snug text-amber-800">{confirmResult[o.row]}</div>
                       )}
+                      {isClickPostOrder(o.product) ? (
+                        <p className="text-[11px] leading-snug text-gray-500">
+                          クリックポストで発送（追跡番号なし）。押すと「発送しました」のメールだけ届きます。
+                        </p>
+                      ) : (
                       <input
                         type="text"
                         inputMode="numeric"
@@ -366,9 +387,10 @@ function AdminOrdersInner() {
                         disabled={notify[o.row] === 'sending'}
                         className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-[13px] text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-none disabled:bg-gray-100"
                       />
+                      )}
                       <button
                         type="button"
-                        onClick={() => notifyShipment(o.row)}
+                        onClick={() => notifyShipment(o.row, isClickPostOrder(o.product))}
                         disabled={notify[o.row] === 'sending'}
                         className="inline-flex items-center justify-center gap-1 rounded-md border border-emerald-700 bg-emerald-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                       >
