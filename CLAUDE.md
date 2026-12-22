@@ -32,9 +32,5 @@ Gemini秘書（front-office）との二体制。Gemini の作業指示書を渡�
 6. **画像・動画は掲載前に必ず圧縮** — カメラ原画を裸で入れない。JPEG 長辺1600px・q=80、動画 720p・CRF26。商品画像 1MB 超 / 動画 5MB 超は NG。詳細は `ec-rules-ui-design.md` の「画像・動画の掲載標準」セクション。
 7. **触らないもの** — `ironworks-ado-calendar-*.json`（鍵）、`item/`・`_archive_legacy/`（旧版）。
 
-## ファイル構成（概要）
-- `v0-design/` — 本番コード（Next.js App Router / Tailwind v4）
-- `api/` — Vercel Functions（checkout/webhook/contact/session）
-- `js/` — API共有ライブラリ
-- `_drafts/` — メモ・草案
+## デプロイ
 - デプロイ: main へ push で Vercel 自動デプロイ
