@@ -67,6 +67,7 @@ export function Elisabeth3DButton({ productName, note, ...viewer }: Elisabeth3DB
                 <p className="text-[15px] font-semibold tracking-wider text-foreground">{productName} を立体で見る</p>
                 <p className="mt-0.5 text-[13px] text-muted-foreground">
                   直階段 {viewer.N}段・全長 約{viewer.L.toLocaleString()}mm・座金 {viewer.zakinCount} 箇所・エンド 下{viewer.endBottom}／上{viewer.endTop}
+                  {viewer.mirror !== undefined && `・${viewer.mirror ? "右" : "左"}の壁`}
                 </p>
               </div>
               <button

@@ -45,6 +45,8 @@ export interface Elisabeth3DViewerProps {
   /** 2D 図と同じ、唐草の先端を下げる角度（度。負＝上げる） */
   tiltBottomDeg: number
   tiltTopDeg: number
+  /** 登る向きで見て右の壁に付ける（既定は左の壁）。全体を左右反転する */
+  mirror?: boolean
 }
 
 /** 唐草の点列（外向き x・上向き y・半径）に、先端を下げる角度を付け根からなじませて掛ける */
@@ -85,7 +87,7 @@ function wrapFront(pts: P3[], fromEnd: boolean) {
 }
 
 export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
-  const { N, W, H, kick, RB, RT, L, zakinCount, endBottom, endTop, tiltBottomDeg, tiltTopDeg } = props
+  const { N, W, H, kick, RB, RT, L, zakinCount, endBottom, endTop, tiltBottomDeg, tiltTopDeg, mirror = false } = props
   const hostRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
 
@@ -118,6 +120,11 @@ export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
     }
 
     const scene = new THREE.Scene()
+    // 形は左の壁の向きで作り、右の壁のときはこの入れ物ごと左右反転する
+    const side = mirror ? -1 : 1
+    const world = new THREE.Group()
+    world.scale.x = side
+    scene.add(world)
     scene.background = new THREE.Color("#f3f4f6")
     const pmrem = keep(new THREE.PMREMGenerator(renderer))
     const envTex = keep(pmrem.fromScene(new RoomEnvironment(), 0.04).texture)
@@ -164,7 +171,7 @@ export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
     const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(20000, 14000)), wallMat)
     wall.position.set((xMin + xMax) / 2, 5000, 0)
     wall.receiveShadow = true
-    scene.add(wall)
+    world.add(wall)
 
     const woodMat = keep(new THREE.MeshStandardMaterial({ color: "#b9895c", roughness: 0.6, metalness: 0 }))
     const floorMat = keep(new THREE.MeshStandardMaterial({ color: "#9c7149", roughness: 0.65, metalness: 0 }))
@@ -173,7 +180,7 @@ export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
     floor.rotation.x = -Math.PI / 2
     floor.position.set((xMin + xMax) / 2, 0, 15000)
     floor.receiveShadow = true
-    scene.add(floor)
+    world.add(floor)
 
     const box = (x0: number, x1: number, y0: number, y1: number, mat: THREE.Material) => {
       const g = keep(new THREE.BoxGeometry(x1 - x0, y1 - y0, STAIR_DEPTH))
@@ -181,7 +188,7 @@ export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
       m.position.set((x0 + x1) / 2, (y0 + y1) / 2, STAIR_DEPTH / 2)
       m.castShadow = true
       m.receiveShadow = true
-      scene.add(m)
+      world.add(m)
     }
     const upperEnd = xMax + 1200
     // 段の側面（手前の面）の輪郭線。側面は壁と同じ向きで同じ明るさになり、線がないと階段が壁に溶ける
@@ -203,14 +210,14 @@ export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
     const outlineGeom = keep(new THREE.BufferGeometry())
     outlineGeom.setAttribute("position", new THREE.Float32BufferAttribute(outline, 3))
     const outlineMat = keep(new THREE.LineBasicMaterial({ color: "#a9adb3" }))
-    scene.add(new THREE.LineSegments(outlineGeom, outlineMat))
+    world.add(new THREE.LineSegments(outlineGeom, outlineMat))
 
     // 照明
     scene.add(new THREE.HemisphereLight("#ffffff", "#cfccc7", 0.55))
     const sun = new THREE.DirectionalLight("#ffffff", 1.6)
     const cx = (xMin + xMax) / 2
-    sun.position.set(cx - 900, yMax + 1400, 1900)
-    sun.target.position.set(cx, yMax * 0.5, 0)
+    sun.position.set((cx - 900) * side, yMax + 1400, 1900)
+    sun.target.position.set(cx * side, yMax * 0.5, 0)
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
     const sc = sun.shadow.camera
@@ -247,7 +254,7 @@ export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
     const rail = new THREE.Mesh(railGeom, ironMat)
     rail.castShadow = true
     rail.receiveShadow = true
-    scene.add(rail)
+    world.add(rail)
 
     // ── カメラ（斜め手前・少し上から、階段と手すり全体が入る位置） ──
     const camera = new THREE.PerspectiveCamera(35, 1, 10, 60000)
@@ -271,9 +278,11 @@ export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
       const bb = portrait
         ? railBox.clone()
         : new THREE.Box3(new THREE.Vector3(xMin, 0, 0), new THREE.Vector3(xMax, yMax, STAIR_DEPTH * 0.6))
+      if (mirror) [bb.min.x, bb.max.x] = [-bb.max.x, -bb.min.x]
       const center = bb.getCenter(new THREE.Vector3())
       if (portrait) center.z = 300
       const dir = (portrait ? new THREE.Vector3(-0.75, 0.12, 0.65) : new THREE.Vector3(0.22, 0.18, 1)).normalize()
+      dir.x *= side
       const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(
         (i) => new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z)
       )
@@ -352,7 +361,7 @@ export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
           m.position.set(p.x + Math.sin(ang) * drop, p.y - Math.cos(ang) * drop, 0)
           m.castShadow = true
           m.receiveShadow = true
-          scene.add(m)
+          world.add(m)
         }
         setStatus("ready")
       })
@@ -372,7 +381,7 @@ export default function Elisabeth3DViewer(props: Elisabeth3DViewerProps) {
       renderer.forceContextLoss()
       renderer.domElement.remove()
     }
-  }, [N, W, H, kick, RB, RT, L, zakinCount, endBottom, endTop, tiltBottomDeg, tiltTopDeg])
+  }, [N, W, H, kick, RB, RT, L, zakinCount, endBottom, endTop, tiltBottomDeg, tiltTopDeg, mirror])
 
   return (
     <div className="relative h-full w-full">
