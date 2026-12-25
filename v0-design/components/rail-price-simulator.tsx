@@ -30,8 +30,8 @@ import Link from "next/link"
 import { Minus, Plus, Maximize2, ChevronUp, ChevronDown } from "lucide-react"
 import { calcZakin, getZakinPositions } from "@/lib/drawing-modal/rene-constants"
 import { galleryUrl } from "@/lib/products/display"
-import { END_ART } from "@/lib/products/elisabeth-end-art"
-import { buildElisabethRail } from "@/lib/products/elisabeth-rail-geometry"
+import { buildElisabethSideView, END_TILT_BOTTOM_DEG, END_TILT_TOP_DEG } from "@/lib/products/elisabeth-end-strand"
+import { RailEnds } from "@/components/drawing-modal/elisabeth-rail-ends"
 import { Elisabeth3DButton } from "@/components/drawing-modal/elisabeth-3d-button"
 import type { RailSimulatorConfig } from "@/lib/products/simple"
 
@@ -67,7 +67,6 @@ const END_ART_SIZE_FACTOR = 1.6
 // 2026-07-29 エンド3種化: 旧 A→B・旧 B→C に繰り下げ、新しい渦巻きエンドが A。
 // 新 A は幾何値 viewW×(22/barPx) = 337×22/47 ≒ 158mm を初期値にしてプレビュー実測で確認
 const END_CURL_REACH_MM: Record<string, number> = { A: 158, B: 170, C: 182 }
-const END_CURL_REACH_MM_FALLBACK = 170
 // 唐草の最大張り出し量（上側エンドを常に水平に保つための下限計算に使う）
 const MAX_END_REACH_MM = Math.max(...Object.values(END_CURL_REACH_MM)) * END_ART_SIZE_FACTOR
 
@@ -205,100 +204,14 @@ const RAIL_STROKE = 3.5
  * 手すりもエンドとまったく同じ式で太さを出すことで、どの段数でも接続部が一致する。
  */
 const railStrokeAt = (scale: number) => BAR_DIAMETER_MM * scale * END_ART_SIZE_FACTOR
-// 座金（丸座金）の実寸半径 (mm)・支柱の実寸長さ (mm)。座金は実際の大きさに合わせて
-// 小さく描く（2026-07-22 蠣﨑さん指示: 座金を実際通りに小さく・色は黒に）
-const WASHER_R_MM = 22
-const POST_MM = 90
-// エンドを外側へ向かってわずかに下げる角度 (度・上下で別指定)。
-// 2026-07-15 蠣﨑さん調整: 下段はもう少し下げ、上段は手すりから
-// スムーズに繋がるよう浅く
-const END_TILT_BOTTOM_DEG = 5
-const END_TILT_TOP_DEG = 1.5
-// 2026-07-16 蠣﨑さん指摘: 上段では（旧 A＝現 B）はもう少し下向きに。
-// 2026-07-19 蠣﨑さん指示: （旧 B＝現 C）は手すりに綺麗につながるよう接続角度を修正
-// （レール端は水平・C 再生成アートのネック接線も水平。先端の持ち上げは
-//   アート側の曲げワープで表現＝elisabeth-end-art.ts 参照）。下段は 0、
-//   上段はプレビュー確認で「もう少し上げる」指摘 → -5（負＝先端が上がる向き）
-// 2026-07-29 エンド3種化に伴い、既存の調整値をそのまま B / C へ繰り下げ。
-const END_TILT_TOP_DEG_BY_ID: Record<string, number> = { B: 9, C: -5 }
-const END_TILT_BOTTOM_DEG_BY_ID: Record<string, number> = { C: 0 }
-// エンド装飾の微調整倍率（実寸比率に対する補正・通常 1）。A/B/C で個別に効かせられる
-const END_ART_EXTRA_SCALE_BY_ID: Record<string, number> = { A: 1, B: 1, C: 1 }
-// レール本体の曲線（言語化仕様の揺らぎ・両端のフィレット）は lib/products/elisabeth-rail-geometry.ts
-// （立体表示と共通にするため 2026-11-29 に移した）
-
-// エンド形状（唐草）のフォールバック簡易パス。END_ART に実物写真トレースが
-// ある id はそちらを優先し、未トレースの id のみこの簡易カールで描く。
-// ローカル座標（0,0 が手すり端・外向き = +x）。下側エンドは scale(-1,1) で反転
-const END_PATHS: Record<string, string> = {
-  B: "M 0 0 C 9 -1 18 -6 21 -12 C 23 -17 19 -21 14 -19 C 9 -17 8 -11 12 -8 C 15 -5.5 20 -5 24 -7",
-  C: "M 0 0 C 7 1 12 5 13 11 C 14 18 9 22 4 20 C 0 18 0.5 13 4.5 12.5 C 7 12.2 8.5 14 8 16",
-}
-
-/**
- * 手すり端の唐草エンド 1 個ぶんの SVG 要素。
- * - END_ART にトレース画がある場合: ネック切り口（アート右端・attachY）を
- *   レール端 (x, y) に接続し、切り口の太さがレール太さと一致する縮尺で描く。
- *   手すりの「掴む面」が常に上になるよう、上下は反転しない：
- *   下側（outward=-1）は写真の向きのまま、上側（outward=+1）は左右のみ反転。
- *   180° 回転だと上側が上下逆になり NG（2026-07-15 蠣﨑さん指摘。
- *   アートは上面エッジ基準で水平化済みのため反転でも巻きは自然に見える）
- * - 無い場合: 簡易カールのパスにフォールバック
- */
-function EndDecoration({
-  id,
-  x,
-  y,
-  outward,
-  scale,
-  railAngleDeg = 0,
-}: {
-  id: string
-  x: number
-  y: number
-  outward: 1 | -1
-  /** 階段側の縮尺 (viewBox 単位/mm)。実寸比率で唐草を描くために使う */
-  scale: number
-  /** 取付ネックがレールのどの傾きの位置にあるか（水平部＝0・斜面上＝斜面角）。
-      段鼻近くに引っ込めたとき（RB 小）唐草が斜面に沿って巻くように回す */
-  railAngleDeg?: number
-}) {
-  const art = END_ART[id]
-  if (art) {
-    // 実寸比率: バー太さ barPx が「階段と同じ縮尺で 22mm」になる縮尺で描く。
-    // これにより唐草全体が階段に対して実寸の大きさになり、ループ先端が水平部の
-    // 入力値の位置に収まる（2026-07-22 蠣﨑さん指示）
-    const s = (BAR_DIAMETER_MM / art.barPx) * scale * END_ART_SIZE_FACTOR * (END_ART_EXTRA_SCALE_BY_ID[id] ?? 1)
-    // アート座標系はループ=左・切り口=右端。x 方向だけ -outward・s を掛けると
-    // 下側で scale(s, s)（そのまま）、上側で scale(-s, s) = 左右反転になる。
-    // rotate は外側の先端が tilt ぶん下がる向き（下側=反時計回り・上側=時計回り）＋
-    // レール斜面角（段鼻近くに引っ込めたときに斜面へ沿わせる）
-    const tilt =
-      outward === 1
-        ? (END_TILT_TOP_DEG_BY_ID[id] ?? END_TILT_TOP_DEG)
-        : (END_TILT_BOTTOM_DEG_BY_ID[id] ?? END_TILT_BOTTOM_DEG)
-    return (
-      <g
-        transform={`translate(${x} ${y}) rotate(${outward * tilt + railAngleDeg}) scale(${-outward * s} ${s}) translate(${-art.viewW} ${-art.attachY})`}
-      >
-        <g transform={art.innerTransform}>
-          <path d={art.d} fill={COLOR_BAR} />
-        </g>
-      </g>
-    )
-  }
-  return (
-    <g transform={`translate(${x} ${y}) scale(${outward} 1)`}>
-      <path
-        d={END_PATHS[id] ?? END_PATHS.B}
-        fill="none"
-        stroke={COLOR_BAR}
-        strokeWidth="3.5"
-        strokeLinecap="round"
-      />
-    </g>
-  )
-}
+// 座金（丸座金）と支柱の実寸 (mm)。商品仕様（座金 φ45・全体の高さ H75）と実物写真に合わせる。
+// 手すり・唐草と同じ END_ART_SIZE_FACTOR 倍で描き、太さと大きさの比率を実物どおりにする
+// （2026-12-25 蠣﨑さん指示: 支柱が長い・座金の大きさも実際に合わせる）
+const WASHER_R_MM = 22.5
+const POST_MM = 42 // 手すりの中心〜座金の中心（75 − 手すり半径11 − 座金半径22.5）
+const POST_D_MM = 10
+// レール本体の曲線（言語化仕様の揺らぎ・両端のフィレット）は lib/products/elisabeth-rail-geometry.ts、
+// 唐草エンドの形・傾き・巻きつきの重なりは lib/products/elisabeth-end-strand.ts
 
 /**
  * 数値の入力欄。スマホで「消して打ち直す」が途中でキャンセルされないようにするための
@@ -934,6 +847,10 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
   // mid = 中間壁の廻り段（コの字のみ）、end = 最終段の壁
   const [turnDir, setTurnDir] = useState<TurnDir>("left")
   const [cornerType, setCornerType] = useState<CornerType>("winder")
+  // 直階段で手すりを付ける壁（登る向きで見て左か右か）。選ぶまでは null（図は左の壁の向き・
+  // 見積もり依頼には「未選択」と書く）。2026-12-25 蠣﨑さん指示
+  const [wallSide, setWallSide] = useState<"left" | "right" | null>(null)
+  const mirror = wallSide === "right"
   // フライトごとの段数は1つの state にまとめる。合計の ± は「今どちらが多いか」で
   // 振り分け先を決めるため、連打が同じバッチに入っても取りこぼさないよう関数更新で扱う
   const [flights, setFlights] = useState(FLIGHT_DEFAULTS.U)
@@ -1214,20 +1131,18 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
       return
     }
     onQueryChange?.(
-      `&type=${queryType}&steps=${N}&w=${W}&h=${H}&riser=${riserEff}&tread=${treadEff}&kick=${kickEff}&diag=${noseDiag}&erb=${RB}&ert=${RT}&len=${L}&endb=${encodeURIComponent(endBottom)}&endt=${encodeURIComponent(endTop)}&zakin=${zakinType.id}&zcount=${zakinCount}&total=${total}`,
+      `&type=${queryType}&steps=${N}&w=${W}&h=${H}&riser=${riserEff}&tread=${treadEff}&kick=${kickEff}&diag=${noseDiag}&erb=${RB}&ert=${RT}&len=${L}&endb=${encodeURIComponent(endBottom)}&endt=${encodeURIComponent(endTop)}&zakin=${zakinType.id}&zcount=${zakinCount}&total=${total}${wallSide ? `&wall=${wallSide}` : ""}`,
     )
-  }, [winding, shape, wStart, wMid, wEnd, windRunB, windRunT, N, W, H, riserEff, treadEff, kickEff, noseDiag, RB, RT, L, endBottom, endTop, zakinType.id, zakinCount, total, queryType, onQueryChange])
+  }, [winding, wallSide, shape, wStart, wMid, wEnd, windRunB, windRunT, N, W, H, riserEff, treadEff, kickEff, noseDiag, RB, RT, L, endBottom, endTop, zakinType.id, zakinCount, total, queryType, onQueryChange])
 
   // ── ミニ図解（側面図・階段に実配置。入力に連動） ──
   const svg = useMemo(() => {
     // mm 座標系（y は上向き・床 = 0）。手すりは段鼻ラインの RAIL_H 上を通り、
     // 両端は水平に近く曲がる（登り始め = 床上、登り終わり = 上階床上）。
     // 手すりの曲線・ネック・座金の位置は lib/products/elisabeth-rail-geometry.ts（立体表示と共通）。
-    // reach は実寸比率で描いた唐草の一定張り出し量（END_CURL_REACH_MM）に図の誇張倍率を掛けたもの
-    const reachBottom = (END_CURL_REACH_MM[endBottom] ?? END_CURL_REACH_MM_FALLBACK) * END_ART_SIZE_FACTOR
-    const reachTop = (END_CURL_REACH_MM[endTop] ?? END_CURL_REACH_MM_FALLBACK) * END_ART_SIZE_FACTOR
-    const geo = buildElisabethRail({ W, H, riser, RB, RT, L, zakinCount, reachBottom, reachTop })
-    const { x0, x1, x2, x3, yb, yt, neckXb, neckXt } = geo
+    // 唐草は手すりの端からひと続きに描く（先端の位置＝入力値。lib/products/elisabeth-end-strand.ts）
+    const geo = buildElisabethSideView({ W, H, riser, RB, RT, L, zakinCount, endBottom, endTop, factor: END_ART_SIZE_FACTOR })
+    const { x0, x1, x2, x3, yb, yt } = geo
     const margin = 130 // 唐草・床の張り出しぶん
 
     // 余白（数値ラベルは小さいので入力マスぶんの大きな余白は不要）。
@@ -1270,17 +1185,20 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
     const pts = geo.pts
     const rail = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${X(p.x)} ${Y(p.y)}`).join(" ")
 
-    // エンド（唐草）の取り付け位置＝ネックの座標。角度は上下とも常に水平（0）で、
-    // 斜面角では回さない（2026-07-22 蠣﨑さん指示: エンドの角度は変えない）。上側は
-    // RUN_MIN_TOP により reachTop を必ず満たすため neckXt ≥ x2（水平）。下側もネックを
-    // 高さ yb 一定で描くため水平
-    const endBottomAt = { x: X(neckXb), y: Y(yb), angleDeg: 0 }
-    const endTopAt = { x: X(neckXt), y: Y(yt), angleDeg: 0 }
+    // 唐草エンド（mm → viewBox の輪郭）
+    const toLine = (o: { x: number; y: number }[]) => `M ${o.map((p) => `${X(p.x).toFixed(2)} ${Y(p.y).toFixed(2)}`).join(" L ")}`
+    const toPath = (o: { x: number; y: number }[]) => `${toLine(o)} Z`
+    const ends = geo.ends.map((e) => ({
+      behind: e.behind.map(toPath),
+      overlap: e.overlap && toPath(e.overlap),
+      main: toPath(e.main),
+      front: e.front && toPath(e.front),
+      frontEdges: e.frontEdges.map(toLine),
+    }))
 
     // 座金（位置・法線は共通の計算。端の座金はネック位置までクランプ済み・斜め区間は揺らぎに追従）
     const zakin = geo.zakin.map((p) => {
-      // 座金＝実寸に合わせた小さな丸座金を支柱の端（壁側）に描く（2026-07-22 蠣﨑さん指示）
-      const postMm = POST_MM
+      const postMm = POST_MM * END_ART_SIZE_FACTOR
       return {
         x1: X(p.x),
         y1: Y(p.y),
@@ -1288,7 +1206,7 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
         y2: Y(p.y + p.ny * postMm),
         cx: X(p.x + p.nx * postMm),
         cy: Y(p.y + p.ny * postMm),
-        r: Math.max(1.4, WASHER_R_MM * scale),
+        r: WASHER_R_MM * END_ART_SIZE_FACTOR * scale,
       }
     })
 
@@ -1314,7 +1232,11 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
       labelY: (Y(0) + Y(H)) / 2,
     }
     // 下側のエンド部（RB）: 段鼻 x0〜x1。手すりのすぐ下に寸法線を添える
-    const dimRBy = Y(yb) + 14
+    // 唐草の下端より下に置く（輪や渦と数値が重ならないように）
+    const endLow = (e: (typeof geo.ends)[number]) => Math.min(...[e.main, ...e.behind].flat().map((p) => p.y))
+    const lowOf = (outward: 1 | -1) =>
+      Math.min(...geo.ends.filter((e) => (e.tipX - W / 2) * outward > 0).map(endLow), outward < 0 ? yb : yt)
+    const dimRBy = Math.max(Y(yb) + 14, Y(lowOf(-1)) + 9)
     const dimRB = {
       line: { x1: X(x0), x2: X(x1), y: dimRBy },
       ext1: { x: X(x0), y1: Y(yb), y2: dimRBy + 4 },
@@ -1328,7 +1250,7 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
     // 下にあるので、上下で位置が揃って読みやすくもなる。
     // 唐草エンドは切り口から下へ約 (viewH - attachY) × s ぶら下がるので、
     // それをかわす距離を空ける
-    const dimRTy = Y(yt) + 30
+    const dimRTy = Math.max(Y(yt) + 30, Y(lowOf(1)) + 9)
     const dimRT = {
       line: { x1: X(x2), x2: X(x3), y: dimRTy },
       ext1: { x: X(x2), y1: Y(yt), y2: dimRTy + 4 },
@@ -1392,8 +1314,12 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
       angleDeg: (Math.atan2(suy, sux) * 180) / Math.PI,
     }
 
-    return { stair, rail, endBottomAt, endTopAt, zakin, stepNums, dimW, dimH, dimRB, dimRT, dimTotal, scale }
+    return { stair, rail, ends, zakin, stepNums, dimW, dimH, dimRB, dimRT, dimTotal, scale }
   }, [N, W, H, RB, RT, riser, going, L, zakinCount, endBottom, endTop])
+
+  // 右の壁に付けるときの左右反転（線は flip、文字は x 座標だけ mx で写す）
+  const flip = mirror ? `translate(${VB_W} 0) scale(-1 1)` : undefined
+  const mx = (x: number) => (mirror ? VB_W - x : x)
 
   // ── 平面図（上から見た図・回り階段モード）──
   // 右壁（1段目側）の内面を x=0（左へ負）・曲がる側の壁の内面を y=0（手前へ正）
@@ -1948,16 +1874,40 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
 
       {!winding && (
       <>
-      {/* ミニ図解（側面図・入力に連動）。数値は図内にラベル表示、編集は図の下のコントロール */}
+      {/* 手すりを付ける壁（登る向きで見て・図が左右反転する） */}
+      <p className="text-[13px] text-muted-foreground mb-2">手すりを付ける壁（階段を登る向きで見て）</p>
+      <div className="grid grid-cols-2 gap-2 mb-4">
+        {(
+          [
+            { id: "left" as const, label: "左の壁" },
+            { id: "right" as const, label: "右の壁" },
+          ]
+        ).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => setWallSide(opt.id)}
+            aria-pressed={wallSide === opt.id}
+            className={`rounded-md border-2 bg-white px-3 py-2.5 text-[13px] md:text-[14px] font-medium transition-colors ${
+              wallSide === opt.id ? "border-gold text-foreground" : "border-border text-muted-foreground hover:border-gold/50"
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ミニ図解（側面図・入力に連動）。数値は図内にラベル表示、編集は図の下のコントロール。
+          右の壁のときは線だけを左右反転し、文字は位置だけ写す（文字まで裏返さない） */}
       <div className="mb-2">
         <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className="w-full h-auto bg-white rounded-md border border-border">
           <rect x="0" y="0" width={VB_W} height={VB_H} rx="6" fill={COLOR_WALL} />
-          <path d={svg.stair} fill={COLOR_STAIR_FILL} stroke={COLOR_STAIR_LINE} strokeWidth="1.5" strokeLinejoin="round" />
+          <path transform={flip} d={svg.stair} fill={COLOR_STAIR_FILL} stroke={COLOR_STAIR_LINE} strokeWidth="1.5" strokeLinejoin="round" />
           {/* 各段の段数（最後の番号＝昇りきり2階） */}
           {svg.stepNums.map((p, i) => (
             <text
               key={`sn${i}`}
-              x={p.x}
+              x={mx(p.x)}
               y={p.y}
               textAnchor="middle"
               dominantBaseline="middle"
@@ -1972,6 +1922,7 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
               {p.n}
             </text>
           ))}
+          <g transform={flip}>
           {/* 寸法線: 幅（1段目〜最上段の段鼻の水平距離） */}
           <g stroke={COLOR_DIM} strokeWidth="1">
             <line x1={svg.dimW.ext1.x} y1={svg.dimW.ext1.y1} x2={svg.dimW.ext1.x} y2={svg.dimW.ext1.y2} strokeDasharray="3 3" />
@@ -2013,43 +1964,44 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
             <line x1={svg.dimTotal.tick1.x} y1={svg.dimTotal.tick1.y - 4} x2={svg.dimTotal.tick1.x} y2={svg.dimTotal.tick1.y + 4} />
             <line x1={svg.dimTotal.tick2.x} y1={svg.dimTotal.tick2.y - 4} x2={svg.dimTotal.tick2.x} y2={svg.dimTotal.tick2.y + 4} />
           </g>
+          </g>
           {/* 寸法の数値ラベル（読み取り専用・編集は図の下のコントロール）。
               背景に白フチ（paint-order stroke）を付けて壁・階段の上でも読めるように */}
           <g fill={COLOR_BAR} stroke="#fff" strokeWidth="3" paintOrder="stroke" style={{ strokeLinejoin: "round" }}>
-            <text x={svg.dimW.labelX} y={svg.dimW.labelY} textAnchor="middle" fontSize="12" fontWeight="600">
+            <text x={mx(svg.dimW.labelX)} y={svg.dimW.labelY} textAnchor="middle" fontSize="12" fontWeight="600">
               幅 {W.toLocaleString()}
             </text>
-            <text x={svg.dimH.labelX} y={svg.dimH.labelY} textAnchor="start" dominantBaseline="middle" fontSize="12" fontWeight="600">
+            <text x={mx(svg.dimH.labelX)} y={svg.dimH.labelY} textAnchor={mirror ? "end" : "start"} dominantBaseline="middle" fontSize="12" fontWeight="600">
               高さ {H.toLocaleString()}
             </text>
-            <text x={svg.dimRB.labelX} y={svg.dimRB.labelY} textAnchor="middle" fontSize="12" fontWeight="600">
+            <text x={mx(svg.dimRB.labelX)} y={svg.dimRB.labelY} textAnchor="middle" fontSize="12" fontWeight="600">
               下側 {RB.toLocaleString()}
             </text>
-            <text x={svg.dimRT.labelX} y={svg.dimRT.labelY} textAnchor="middle" fontSize="12" fontWeight="600">
+            <text x={mx(svg.dimRT.labelX)} y={svg.dimRT.labelY} textAnchor="middle" fontSize="12" fontWeight="600">
               上側 {RT.toLocaleString()}
             </text>
             <text
-              x={svg.dimTotal.labelX}
+              x={mx(svg.dimTotal.labelX)}
               y={svg.dimTotal.labelY}
               textAnchor="middle"
               dominantBaseline="middle"
               fontSize="11.5"
               fontWeight="700"
-              transform={`rotate(${svg.dimTotal.angleDeg} ${svg.dimTotal.labelX} ${svg.dimTotal.labelY})`}
+              transform={`rotate(${mirror ? -svg.dimTotal.angleDeg : svg.dimTotal.angleDeg} ${mx(svg.dimTotal.labelX)} ${svg.dimTotal.labelY})`}
             >
               全長 約{L.toLocaleString()}mm
             </text>
           </g>
+          <g transform={flip}>
           {svg.zakin.map((z, i) => (
             <g key={i}>
-              <line x1={z.x1} y1={z.y1} x2={z.x2} y2={z.y2} stroke={COLOR_BAR} strokeWidth="1.5" />
+              <line x1={z.x1} y1={z.y1} x2={z.x2} y2={z.y2} stroke={COLOR_BAR} strokeWidth={POST_D_MM * END_ART_SIZE_FACTOR * svg.scale} />
               <circle cx={z.cx} cy={z.cy} r={z.r} fill={COLOR_BAR} />
             </g>
           ))}
-          <path d={svg.rail} fill="none" stroke={COLOR_BAR} strokeWidth={railStrokeAt(svg.scale)} strokeLinecap="round" />
-          {/* エンド（唐草 Type A/B/C・選択に連動。実物写真トレースのシルエット） */}
-          <EndDecoration id={endBottom} x={svg.endBottomAt.x} y={svg.endBottomAt.y} outward={-1} scale={svg.scale} railAngleDeg={svg.endBottomAt.angleDeg} />
-          <EndDecoration id={endTop} x={svg.endTopAt.x} y={svg.endTopAt.y} outward={1} scale={svg.scale} railAngleDeg={svg.endTopAt.angleDeg} />
+          {/* 手すり本体と唐草エンド（Type A/B/C・選択に連動） */}
+          <RailEnds rail={svg.rail} railWidth={railStrokeAt(svg.scale)} ends={svg.ends} color={COLOR_BAR} gapColor={COLOR_WALL} />
+          </g>
         </svg>
       </div>
       <p className="text-[13px] md:text-[14px] text-foreground text-center mb-3 leading-relaxed">
@@ -2058,6 +2010,7 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
           約{L.toLocaleString()}mm
         </span>
         ・座金 {zakinCount} 箇所
+        {wallSide && `・${mirror ? "右" : "左"}の壁`}
         <span className="block text-[11px] md:text-[12px] text-muted-foreground">
           （段鼻間 約{noseDiag.toLocaleString()}mm ＋ エンド部 下{RB}mm・上{RT}mm／座金は自動算出・位置は目安）
         </span>
@@ -2079,8 +2032,9 @@ export function RailPriceSimulator({ config, queryType, onQueryChange, hideFulls
             zakinCount={zakinCount}
             endBottom={endBottom}
             endTop={endTop}
-            tiltBottomDeg={END_TILT_BOTTOM_DEG_BY_ID[endBottom] ?? END_TILT_BOTTOM_DEG}
-            tiltTopDeg={END_TILT_TOP_DEG_BY_ID[endTop] ?? END_TILT_TOP_DEG}
+            tiltBottomDeg={END_TILT_BOTTOM_DEG[endBottom] ?? 0}
+            tiltTopDeg={END_TILT_TOP_DEG[endTop] ?? 0}
+            mirror={wallSide ? mirror : undefined}
             note={zakinType.id === "maki" ? "巻き付け座金は丸座金の形で表示しています。巻き付けの形は商品写真をご覧ください。" : undefined}
           />
         </div>

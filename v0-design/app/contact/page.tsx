@@ -205,6 +205,8 @@ export default function ContactPage() {
                   stairW && stairH
                     ? `・幅 約${Number(stairW).toLocaleString()}mm・床から最上段の高さ 約${Number(stairH).toLocaleString()}mm`
                     : ""
+                const wall = params.get("wall")
+                const wallLine = `手すりを付ける壁（階段を登る向きで見て）: ${wall === "left" ? "左の壁" : wall === "right" ? "右の壁" : "未選択（左か右をご記入ください）"}\n`
                 const stepsLine = stepsN ? `階段: 直階段 ${stepsN}段${dims}\n` : ""
                 const totalLine = total ? `参考価格（税込・送料別）: ¥${Number(total).toLocaleString()}\n\n` : "\n"
                 // 回り階段モード（かね折れ L字 / 折り返し コの字）: 手すりが複数本に
@@ -247,7 +249,7 @@ export default function ContactPage() {
                     erb && ert ? `エンド部（段鼻〜唐草先端）: 1段目側 ${erb}mm・最終段側 ${ert}mm\n` : ""
                   return `【Élisabeth エリザベート 階段手すり お見積もり依頼（回り階段）】\n\n階段の形: ${shapeName}\n${stepsLineW}${wallLines}\n階段の勾配: ${slope}\n${endRunLine}\n手すり ${positions.length}本の概算:\n${railLines}\n\n手すり合計長さ: 約${Number(simLen).toLocaleString()}mm・座金 合計${zcount}箇所\n座金タイプ: ${zakinLabel}\n${totalLine}上記内容でのお見積もりを希望します。\n\n※回り階段の手すりは曲がりごとに分かれた直線の手すりを1本ずつお作りします（曲がり角は壁から80mm逃がし）。長さ・座金の本数は実際の階段の寸法・形状・下地位置により変わります。階段の写真や図面を添付いただけると正確なお見積もりがスムーズです。\n\n設置場所の階段について（踊り場の有無など）:\n（ご記入ください）\n\nその他ご要望:\n`
                 }
-                return `【Élisabeth エリザベート 階段手すり お見積もり依頼】\n\n${stepsLine}手すり全長の目安: 約${Number(simLen).toLocaleString()}mm（段鼻間の直線距離＋両端の水平部 ${runNote}）\nエンド形状（唐草）: 下側（登り始め）${endB} パターン・上側（登り終わり）${endT} パターン\n座金タイプ: ${zakinLabel} × ${zcount} 箇所\n${totalLine}上記内容でのお見積もりを希望します。\n\n※手すりの長さ・座金の本数は実際の階段の寸法・形状・下地位置により変わります。階段の写真や図面を添付いただけると正確なお見積もりがスムーズです。\n\n設置場所の階段について（段数・回り階段の有無など）:\n（ご記入ください）\n\nその他ご要望:\n`
+                return `【Élisabeth エリザベート 階段手すり お見積もり依頼】\n\n${stepsLine}${wallLine}手すり全長の目安: 約${Number(simLen).toLocaleString()}mm（段鼻間の直線距離＋両端の水平部 ${runNote}）\nエンド形状（唐草）: 下側（登り始め）${endB} パターン・上側（登り終わり）${endT} パターン\n座金タイプ: ${zakinLabel} × ${zcount} 箇所\n${totalLine}上記内容でのお見積もりを希望します。\n\n※手すりの長さ・座金の本数は実際の階段の寸法・形状・下地位置により変わります。階段の写真や図面を添付いただけると正確なお見積もりがスムーズです。\n\n設置場所の階段について（段数・回り階段の有無など）:\n（ご記入ください）\n\nその他ご要望:\n`
               })()
             : ""
     setForm((prev) => ({
