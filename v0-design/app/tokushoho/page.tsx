@@ -35,7 +35,8 @@ const rows: { label: string; value: React.ReactNode }[] = [
     value: (
       <ul className="list-disc pl-5 space-y-1">
         <li>送料：お届け地域・サイズにより実費</li>
-        <li>決済手数料：無料（当店負担）</li>
+        <li>クレジットカードの決済手数料：無料（当店負担）</li>
+        <li>銀行振込の振込手数料：お客様のご負担</li>
         <li>特急配送をご希望の場合は合計金額の20%を別途申し受けます</li>
       </ul>
     ),
@@ -45,13 +46,20 @@ const rows: { label: string; value: React.ReactNode }[] = [
     value: (
       <ul className="list-disc pl-5 space-y-1">
         <li>クレジットカード決済（Visa / Mastercard / American Express / JCB / Diners）</li>
-        <li>決済代行：Stripe, Inc.</li>
+        <li>クレジットカードの決済代行：Stripe, Inc.</li>
+        <li>銀行振込（前払い）</li>
       </ul>
     ),
   },
   {
     label: "お支払時期",
-    value: "ご注文確定時（クレジットカード会社の規約に準じます）",
+    value: (
+      <ul className="list-disc pl-5 space-y-1">
+        <li>クレジットカード決済：ご注文確定時（クレジットカード会社の規約に準じます）</li>
+        <li>銀行振込：ご注文後にお振込みください（入金確認後に制作を開始します）</li>
+        <li>個別にお見積もりした場合は、お見積書に記載の条件によります</li>
+      </ul>
+    ),
   },
   {
     label: "商品の引渡時期",
@@ -124,7 +132,7 @@ export default function TokushohoPage() {
           </dl>
 
           <p className="mt-12 text-[12px] text-muted-foreground">
-            最終更新日: 2026年12月4日
+            最終更新日: 2026年12月30日
           </p>
         </div>
       </main>
