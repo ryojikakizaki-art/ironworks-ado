@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { clearCartStorage } from "@/lib/cart/store"
+import { GoogleCustomerReviews, surveyDeliveryDate } from "@/components/google-customer-reviews"
 
 type GtagFn = (...args: unknown[]) => void
 declare global {
@@ -124,6 +125,12 @@ function ThanksContent() {
       })
     }
   }, [data])
+
+  // レビューの同意画面は、実際に支払いが済んだ注文だけに出す。
+  // Stripe のテスト決済（cs_test_）では出さない。
+  const reviewEmail = data?.customer_details?.email
+  const showReviewOptIn =
+    !!data && !!reviewEmail && data.payment_status === "paid" && data.id.startsWith("cs_live_")
 
   return (
     <main className="pt-20 lg:pt-24 pb-20 bg-background">
@@ -259,6 +266,14 @@ function ThanksContent() {
             )}
           </div>
         ) : null}
+
+        {showReviewOptIn && data && reviewEmail && (
+          <GoogleCustomerReviews
+            orderId={data.id}
+            email={reviewEmail}
+            deliveryDate={surveyDeliveryDate(data.metadata ?? {}, data.created)}
+          />
+        )}
 
         <div className="mt-12 text-center">
           <Link

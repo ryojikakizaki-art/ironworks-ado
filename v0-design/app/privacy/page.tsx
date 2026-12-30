@@ -62,6 +62,10 @@ const sections = [
           <li>メール配信：Resend, Inc.（米国）</li>
           <li>配送業者：ヤマト運輸、佐川急便、西濃運輸 等</li>
           <li>ホスティング：Vercel Inc.（米国）</li>
+          <li>
+            ご購入後のアンケート（Google カスタマーレビュー）：Google LLC（米国）
+            ── ご注文完了画面でアンケートのご案内を表示するため、メールアドレス・注文番号・お届け予定日を送信します。アンケートのメールは、ご希望いただいた場合のみ届きます。
+          </li>
         </ul>
       </>
     ),
@@ -135,7 +139,7 @@ export default function PrivacyPage() {
           ))}
 
           <p className="pt-8 border-t border-border text-[12px] text-muted-foreground">
-            最終更新日: 2026年4月20日
+            最終更新日: 2026年12月30日
           </p>
         </div>
       </main>
