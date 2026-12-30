@@ -2,13 +2,38 @@ import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import Link from "next/link"
 import Image from "next/image"
+import { Ruler, Truck, Wrench } from "lucide-react"
 
 export const metadata = {
   title: "採寸費・取付費について｜IRONWORKS ado アイアン手すり",
   description:
-    "千葉県千葉市の工房から片道 120km 圏内であれば、工房スタッフによる採寸・取付作業を承ります。エリア区分と料金の目安をご案内します。",
+    "千葉県千葉市の工房から片道 120km 圏内であれば、工房スタッフによる採寸・取付作業を承ります。採寸費は18,000円から、取付費は1人工27,000円から（税込）。別途、諸経費がかかります。",
   alternates: { canonical: "/measurement" },
 }
+
+const PRICE_ITEMS = [
+  {
+    icon: Ruler,
+    name: "採寸費",
+    price: "¥18,000〜",
+    unit: "1回・税込",
+    desc: "寸法と取付位置の確認",
+  },
+  {
+    icon: Wrench,
+    name: "取付費",
+    price: "¥27,000〜",
+    unit: "1人工・税込",
+    desc: "大きさで人工数が変わる",
+  },
+  {
+    icon: Truck,
+    name: "諸経費",
+    price: "別途",
+    unit: "距離や内容により変動",
+    desc: "交通費・運搬費・養生費",
+  },
+]
 
 export default function MeasurementPage() {
   return (
@@ -25,8 +50,7 @@ export default function MeasurementPage() {
             </h1>
             <p className="text-[14px] leading-[1.95] text-muted-foreground max-w-[640px]">
               通常は佐川急便にてお届けしておりますが、当工房（千葉県千葉市）から片道 120km
-              圏内であれば、工房スタッフによる採寸および取付作業を承っています。費用は工房
-              からの距離によって異なります。
+              圏内であれば、工房スタッフによる採寸および取付作業を承っています。採寸費と取付費は、工房からの距離では変わりません。距離によって変わるのは諸経費だけです。
             </p>
           </div>
         </div>
@@ -63,48 +87,50 @@ export default function MeasurementPage() {
               </div>
             </section>
 
-            {/* 料金表（標準） */}
+            {/* 料金 */}
             <section>
               <p className="text-[10px] tracking-[0.4em] uppercase text-gold mb-2">
-                Pricing — Standard
+                Pricing
               </p>
               <h2 className="font-serif text-xl lg:text-2xl text-foreground mb-6 pb-3 border-b border-border">
-                採寸・取付料金一覧（目安）
+                採寸・取付の料金
               </h2>
-              <div className="relative w-full mb-7 overflow-hidden rounded-md bg-secondary aspect-[4/3]">
-                <Image
-                  src="/images/info/measurement-pricelist-standard.jpg"
-                  alt="採寸・取付料金一覧（標準サイズの目安）"
-                  fill
-                  sizes="(max-width: 800px) 100vw, 800px"
-                  className="object-contain bg-white"
-                />
-              </div>
-            </section>
 
-            {/* 料金表（大型） */}
-            <section>
-              <p className="text-[10px] tracking-[0.4em] uppercase text-gold mb-2">
-                Pricing — Large
-              </p>
-              <h2 className="font-serif text-xl lg:text-2xl text-foreground mb-6 pb-3 border-b border-border">
-                大型サイズの料金一覧（目安）
-              </h2>
-              <div className="relative w-full mb-7 overflow-hidden rounded-md bg-secondary aspect-[4/3]">
-                <Image
-                  src="/images/info/measurement-pricelist-large.jpg"
-                  alt="採寸・取付料金一覧（大型サイズの目安）"
-                  fill
-                  sizes="(max-width: 800px) 100vw, 800px"
-                  className="object-contain bg-white"
-                />
+              <div className="grid gap-9 md:grid-cols-3 md:gap-10">
+                {PRICE_ITEMS.map((item, i) => (
+                  <div
+                    key={item.name}
+                    className="relative flex flex-col items-center rounded-md bg-[#f3f4f6] px-5 py-7 text-center"
+                  >
+                    {i > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-1/2 -top-[34px] -translate-x-1/2 text-[28px] leading-none text-gold md:left-[-34px] md:top-1/2 md:-translate-y-1/2 md:translate-x-0"
+                      >
+                        ＋
+                      </span>
+                    )}
+                    <item.icon className="mb-3 h-9 w-9 text-gold" strokeWidth={1.4} aria-hidden="true" />
+                    <h3 className="text-[16px] font-medium text-foreground">{item.name}</h3>
+                    <p className="mt-2 whitespace-nowrap font-serif text-[28px] leading-tight text-foreground">
+                      {item.price}
+                    </p>
+                    <p className="mt-1 text-[13px] text-foreground/70">{item.unit}</p>
+                    <p className="mt-4 w-full border-t border-border pt-4 text-[14px] leading-[1.8] text-foreground/80">
+                      {item.desc}
+                    </p>
+                  </div>
+                ))}
               </div>
-              <div className="space-y-5">
-                <p className="text-[14px] leading-[2] text-foreground/80">
-                  <strong className="text-foreground">大型サイズの目安：</strong>{" "}
-                  手すり 9 段以上とフェンスがセットになった場合、単体でも手すり 11
-                  段以上など 1 つの大きさが大きい場合、ほかにも作業が困難など特殊な
-                  ケースが該当することがあります。
+
+              <div className="mt-8 space-y-5">
+                <p className="text-[15px] leading-[2] text-foreground/80">
+                  <strong className="text-foreground">採寸費・取付費とは別に、諸経費がかかります。</strong>
+                  金額は現場までの距離や運ぶものの大きさによって変わるため、お見積もりで内訳をご案内します。
+                </p>
+                <p className="text-[15px] leading-[2] text-foreground/80">
+                  <strong className="text-foreground">1人工（いちにんく）</strong>
+                  とは、職人1人が1日作業する分の費用です。手すり 9 段以上とフェンスがセットになる場合、手すり 11 段以上など 1 つの大きさが大きい場合、作業が難しい場所の場合などは、必要な人工数が増えます。
                 </p>
               </div>
             </section>
@@ -119,11 +145,10 @@ export default function MeasurementPage() {
               </h2>
               <ul className="space-y-4 text-[14px] leading-[2] text-foreground/80 list-disc pl-5">
                 <li>
-                  首都高・アクアラインを使用する場合は、別途料金が加算されます。
+                  首都高・アクアラインを使用する場合の通行料は、諸経費に加算されます。
                 </li>
                 <li>
-                  エリア区分・料金はあくまで目安です。お見積もりの際は、実際の距離を
-                  もとに採寸費・取付費をご提示いたします。
+                  採寸費・取付費は最低料金です。大きさや現場の状況をもとに、諸経費を含めた金額をお見積もりでご提示します。
                 </li>
                 <li>
                   120km 圏外でも、ご相談のうえ対応できる場合があります。お気軽に
